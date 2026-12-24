@@ -27,8 +27,6 @@ const afterBoundary1 = 1;'
 file=$(qa_tmpfile_nl "reg200.js" "$content")
 qa_start "$file"
 
-holder_pid=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-tmux_target="hangon-${holder_pid}"
 
 qa_assert_expect "afterBoundary1" "file loaded, target line visible"
 
@@ -40,7 +38,7 @@ qa_keys "enter" 0.3
 qa_keys "shift-end" 0.2
 qa_send "/* opening a block comment here" 0.4
 
-raw_mid=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null)
+raw_mid=$(qa_ansi_screen)
 line_mid=$(echo "$raw_mid" | grep "afterBoundary1" || true)
 if echo "$line_mid" | grep -q '38;2;150;175;200'; then
     qa_pass "mid-edit: afterBoundary1 line is comment-colored (sanity check)"
@@ -64,7 +62,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 qa_assert_expect "BOUNDARY_LINE" "undo restored original line 5 content"
 
-raw_undo=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null)
+raw_undo=$(qa_ansi_screen)
 line_undo=$(echo "$raw_undo" | grep "afterBoundary1" || true)
 if echo "$line_undo" | grep -q '38;2;187;154;247'; then
     qa_pass "after undo: afterBoundary1 line renders with original keyword color"

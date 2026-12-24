@@ -26,7 +26,7 @@ sleep 0.4
 # the directory on its own row, and renders on the same physical terminal
 # row as the tab bar, so a bare "a\.txt" match would false-pass.
 qa_restart c.txt
-qa_assert_screen "◢ c\.txt ⌥1" "explicit file c.txt opened"
+qa_assert_expect "◢ c\.txt ⌥1" "explicit file c.txt opened"
 qa_assert_not_screen "◢ a\.txt ⌥" "saved session (a.txt) not opened alongside explicit arg"
 qa_keys "ctrl-q"
 sleep 0.4

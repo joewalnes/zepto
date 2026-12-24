@@ -33,10 +33,6 @@ qa_start "$file"
 
 # Resolve the tmux pane behind this hangon session, for raw-ANSI capture
 # (hangon screen strips ANSI colors entirely -- see reg_160 for precedent).
-# Column 3 of `hangon list` is HOLDER (the PID), matching the tmux session
-# name hangon creates ("hangon-<PID>").
-holder_pid=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-tmux_target="hangon-${holder_pid}"
 
 qa_assert_expect "afterBoundary1" "file loaded, target line visible"
 
@@ -44,7 +40,7 @@ qa_assert_expect "afterBoundary1" "file loaded, target line visible"
 # renders in the dark-theme keyword purple (187,154,247), not the comment
 # color. Capture the full raw pane first (grep'd separately below, so a
 # no-match doesn't trip `set -e` on the assignment itself).
-raw_before=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null)
+raw_before=$(qa_ansi_screen)
 line_before=$(echo "$raw_before" | grep "afterBoundary1" || true)
 if echo "$line_before" | grep -q '38;2;187;154;247'; then
     qa_pass "before edit: afterBoundary1 line renders with keyword color (normal code)"
@@ -75,7 +71,7 @@ qa_send "/* opening a block comment here" 0.4
 # (150,175,200), with the keyword purple gone -- proving the cache served
 # freshly re-tokenized output driven by the new incoming state, not a
 # stale content-only cache hit.
-raw_after=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null)
+raw_after=$(qa_ansi_screen)
 line_after=$(echo "$raw_after" | grep "afterBoundary1" || true)
 if echo "$line_after" | grep -q '38;2;150;175;200'; then
     qa_pass "after upstream edit: afterBoundary1 line now renders with comment color"

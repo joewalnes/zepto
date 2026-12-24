@@ -224,6 +224,18 @@ qa_screen() {
     QA_SCREEN=$(hangon screen "$QA_SESSION" 2>/dev/null || echo "")
 }
 
+# hangon screen strips colors. Capture the styled grid from hangon's
+# dedicated tmux server, matching the holder's session exactly.
+qa_ansi_screen() {
+    local holder
+    holder=$(hangon list | awk -v name="$QA_SESSION" '$1 == name {print $3}')
+    if [[ ! "$holder" =~ ^[0-9]+$ ]]; then
+        echo "Missing hangon holder for $QA_SESSION" >&2
+        return 1
+    fi
+    tmux -L "${HANGON_TMUX_SOCKET:-hangon}" capture-pane -t "=hangon-$holder:" -p -e
+}
+
 qa_screenshot() {
     hangon screenshot "$QA_SESSION" "$1" 2>/dev/null
 }
@@ -515,9 +527,7 @@ qa_resize_window() {
     else
         cols="$1"; rows="$2"
     fi
-    local tmux_sess
-    tmux_sess=$(hangon list 2>/dev/null | awk -v n="$sess" '$1==n {print $3}')
-    tmux resize-window -t "hangon-${tmux_sess}" -x "$cols" -y "$rows" 2>/dev/null || true
+    hangon resize "$sess" --cols "$cols" --rows "$rows"
     sleep 0.3
 }
 

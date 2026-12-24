@@ -3939,3 +3939,41 @@ QA:       `qa/scripts/tier1/reg_234_highlighter_timeout_guard.sh` --
           wrap-every-tokenize-call change: that it slows down or breaks
           ordinary highlighting. Verified via `perl qa/runner.pl --tier 1
           --filter reg_234` -- 4/4 assertions pass.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-235
+NAME:     --no-nerd-font accepts standard Unicode and rejects private-use icons
+PRIMARY:  QA-CLI-007
+QA:       qa/scripts/tier1/cli_007_no_nerd_font.sh
+VERIFY:   The tab close sign (×) passes the check. As a negative control,
+          enable Nerd Font and confirm the private-use file icon fails it.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-236
+NAME:     Capture and resize the active hangon session on its dedicated socket
+PRIMARY:  QA-REG-084, QA-REG-177
+QA:       reg_084_tab_theme_cache.sh, reg_177_minimap_narrow_hide.sh
+VERIFY:   Run with HANGON_TMUX_SOCKET set to a unique name. The tab colors
+          change on theme switch and the minimap disappears below 60 columns.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-237
+NAME:     Tree focus checks follow the rendered tab position and Save shortcut
+PRIMARY:  QA-TAB-015, QA-REG-183, QA-REG-185
+QA:       tab_015_click_unfocus_tree.sh, reg_183_tree_back_hint.sh,
+          reg_185_tree_hint_narrow_degrade.sh
+VERIFY:   Click the filename to the right of the tree and type X. Check that
+          X appears in the document. After returning from tree focus with
+          Ctrl+B or Escape at 80 columns, check for Save ⌃S.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-238
+NAME:     Sample the starting cursor after the large document renders
+PRIMARY:  QA-PERF-021
+QA:       perf_021_scroll_large_file.sh
+VERIFY:   Run under parallel load. Confirm the first line renders and the
+          cursor starts on line 1 before timing the 12 PageDown presses.

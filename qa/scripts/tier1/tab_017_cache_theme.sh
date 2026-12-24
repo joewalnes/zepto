@@ -33,9 +33,8 @@ f1=$(qa_tmpfile_nl "tab017_a.txt" "aaa")
 f2=$(qa_tmpfile_nl "tab017_b.txt" "bbb")
 qa_start "$f1" "$f2"
 
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
 capture_row1() {
-    tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null | sed -n '1p'
+    qa_ansi_screen | sed -n '1p'
 }
 
 # Force a known baseline: dark theme.

@@ -49,7 +49,7 @@ qa_resize_window 80 24
 sleep 0.3
 qa_keys "escape"
 sleep 0.3
-qa_assert_screen "Save S" "Editor recovers cleanly after resize back to 80 cols"
+qa_assert_screen "Save ⌃S" "Editor recovers cleanly after resize back to 80 cols"
 
 qa_keys "ctrl-q"
 qa_summary

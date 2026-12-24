@@ -130,12 +130,12 @@ PRIORITY: P2
 FEATURE:  cli-flag
 
 STEPS
-  1. Run `./zepto --no-nerd-font /tmp/zqa_a.txt`.
-  2. Observe tab bar, status bar pills, file tree (if toggled on).
+  1. Run `./zepto --no-nerd-font --tree /tmp/zqa_a.txt`.
+  2. Observe tab bar, status bar pills and file tree.
 
 VERIFY
-  - Rounded caps, folder glyphs, icon glyphs are replaced with ASCII
-    equivalents (parentheses, `[F]` / `[D]`, single chars).
+  - No private-use glyphs appear in the UI. Standard Unicode symbols
+    such as the tab close sign (×) are valid (QA-REG-235).
   - Layout remains readable and complete — no missing characters.
   - Nerd Font toggle pill in palette shows "off".
 

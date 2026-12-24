@@ -8,6 +8,14 @@ Priority scale:
 
 ---
 
+### ~~P1: Terminal QA failures on Linux~~ FIXED
+
+- QA-REG-235. The grep character class matched U+0080 through U+00EF, including the tab close sign (×). On systems without grep -P the check silently passed. QA-CLI-007 now checks decoded screen text for the Unicode private-use category with Perl in an isolated project.
+- QA-REG-236. Ten color checks targeted the default tmux server after hangon moved to its own socket. Resizing silently failed for the same reason. The shared helpers now use hangon's socket for ANSI capture and its resize command for geometry changes.
+- QA-REG-237. Two tree tests expected the old Save S label and QA-TAB-015 clicked a fixed column inside the tree. They now check Save ⌃S and locate the tab by its filename.
+- QA-REG-238. Under parallel load QA-PERF-021 sometimes read an empty cursor position before the large file rendered. Wait for the first line before checking the cursor and starting the timed scroll.
+- QA-REG-115. QA-SESS-003 intermittently reported a missing explicit-file tab despite the expected text in the failure snapshot. Poll for the decorated tab after restart as for the restored tabs.
+
 ## Feature requests
 
 ### ~~P1: Multi-cursor editing~~ FIXED

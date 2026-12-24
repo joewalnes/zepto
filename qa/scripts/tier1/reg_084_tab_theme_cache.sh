@@ -27,9 +27,8 @@ LIGHT_ACTIVE='48;2;114;135;253'
 file=$(qa_tmpfile_nl "reg084.txt" "test content")
 qa_start "$file"
 
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
 capture_row1() {
-    tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null | sed -n '1p'
+    qa_ansi_screen | sed -n '1p'
 }
 
 # Force a known baseline: dark theme (⌃T is a relative toggle, so start

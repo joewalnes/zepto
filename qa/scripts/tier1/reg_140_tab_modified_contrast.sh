@@ -24,8 +24,7 @@ qa_send "z" 0.3
 
 # Pull the raw ANSI bytes for the tab bar row and check the fg color used
 # for the dot is the fixed dark-amber value, not the old washed-out one.
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-raw=$(tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null | sed -n '1p')
+raw=$(qa_ansi_screen | sed -n '1p')
 
 if echo "$raw" | grep -q '38;2;85;32;0'; then
     qa_pass "tab modified-dot uses the fixed dark-amber color"

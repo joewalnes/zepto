@@ -24,6 +24,9 @@ for i in $(seq 1 3000); do content+="scrollline${i} of the perf test file"$'\n';
 file=$(qa_tmpfile_nl "perf021.txt" "$content")
 qa_start "$file"
 
+# Wait for the first rendered frame before sampling the starting line.
+# Startup time is outside the PageDown budget.
+qa_assert_expect 'scrollline1 of the perf test file' "large file is visible"
 qa_cursor_pos
 if [[ "$QA_CURSOR_LINE" != "1" ]]; then
     qa_fail "sanity: starts at line 1" "got line $QA_CURSOR_LINE"

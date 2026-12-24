@@ -26,8 +26,7 @@ qa_assert_expect "reg161" "file is open"
 # Pull the raw ANSI bytes for the tab bar row and check the fg colors used
 # for the close icon / shortcut hint are the fixed dark values, not the
 # old washed-out light grays.
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-raw=$(tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null | sed -n '1p')
+raw=$(qa_ansi_screen | sed -n '1p')
 
 if echo "$raw" | grep -q '38;2;56;57;64'; then
     qa_pass "tab close icon uses the fixed dark-gray color"

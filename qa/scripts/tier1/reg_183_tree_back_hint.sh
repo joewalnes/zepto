@@ -33,7 +33,7 @@ qa_assert_screen "back" "Tree status bar labels ⌃B with 'back' (not a bare, un
 qa_keys "ctrl-b"
 sleep 0.5
 qa_screen
-if echo "$QA_SCREEN" | grep -qE "Save S"; then
+if echo "$QA_SCREEN" | grep -qE "Save ⌃S"; then
     qa_pass "⌃B actually returns focus to the editor (document-context pills reappear)"
 else
     qa_fail "⌃B actually returns focus to the editor" "Document-context status bar pills not seen after ⌃B"

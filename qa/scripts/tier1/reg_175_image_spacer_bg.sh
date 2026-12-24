@@ -40,8 +40,7 @@ sleep "$QA_RENDER_WAIT"
 
 qa_assert_expect "Title" "markdown file is open"
 
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-raw=$(tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null)
+raw=$(qa_ansi_screen)
 
 # Row 5 (1-based: tab bar, ruler, "# Title", "![photo]...", then the first
 # blank image-spacer row) must carry the real theme main bg (26,27,38 on

@@ -53,10 +53,8 @@ qa_assert_expect "Invalid tab width" "error message is visible"
 # Resolve the tmux target behind this hangon session (see reg_140 for the
 # same pattern) so we can inspect the raw ANSI color codes on the message
 # row -- qa_screen only gives us plain text, not styling.
-holder=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-tmux_target="hangon-${holder}"
 
-error_raw=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null | tail -1)
+error_raw=$(qa_ansi_screen | tail -1)
 if echo "$error_raw" | grep -qE '38;2;(247;118;142|210;15;57)'; then
     qa_pass "error message renders with error_fg (red) color"
 else
@@ -70,7 +68,7 @@ qa_keys "enter" 0.3
 qa_assert_expect "Auto Pairs:" "toggle confirmation message is visible"
 qa_keys "escape" 0.2
 
-toggle_raw=$(tmux capture-pane -t "$tmux_target" -p -e 2>/dev/null | tail -1)
+toggle_raw=$(qa_ansi_screen | tail -1)
 
 if echo "$toggle_raw" | grep -qE '38;2;(247;118;142|210;15;57)'; then
     qa_fail "toggle confirmation is not styled as an error" "found error_fg (red) in: $toggle_raw"

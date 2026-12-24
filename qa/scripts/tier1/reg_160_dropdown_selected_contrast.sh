@@ -25,8 +25,7 @@ qa_assert_expect "Commands" "command palette is open"
 
 # Pull the raw ANSI bytes for the selected row and check the fg color used
 # is the fixed pure-white value, not the old washed-out off-white.
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-raw=$(tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null)
+raw=$(qa_ansi_screen)
 
 if echo "$raw" | grep -q '38;2;255;255;255'; then
     qa_pass "palette selected-item text uses the fixed pure-white color"

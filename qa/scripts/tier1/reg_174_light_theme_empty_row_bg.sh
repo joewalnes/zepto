@@ -33,8 +33,7 @@ qa_assert_expect "reg174" "file is open"
 # tmux's own tracked per-cell attributes, not hangon's screenshot renderer)
 # and check a row well below the 2-line document's content for the light
 # theme's empty_line_bg color.
-tmux_sess=$(hangon list 2>/dev/null | awk -v n="$QA_SESSION" '$1==n {print $3}')
-raw=$(tmux capture-pane -t "hangon-${tmux_sess}" -p -e 2>/dev/null)
+raw=$(qa_ansi_screen)
 
 # Row 5 (1-based, well below the 2-line document + tab bar + ruler) should
 # carry light theme's empty_line_bg = rgb(250,250,252).
