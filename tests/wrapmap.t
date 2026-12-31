@@ -257,6 +257,7 @@ subtest 'doc_to_visual with multiple lines' => sub {
 
 subtest 'visual_to_doc beyond document' => sub {
     my ($wm, $doc) = make_wm(80, "only line");
+    is_deeply([$wm->visual_to_doc(-1, 5)], [0, 0], 'above the viewport clamps to the start');
     # Total is 2 visual rows (line 0 + trailing empty line 1), so row 5 is beyond
     my ($line, $col) = $wm->visual_to_doc(5, 0);
     is($line, 1, 'Clamped to last line (trailing empty)');

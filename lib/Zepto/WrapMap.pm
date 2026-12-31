@@ -456,6 +456,7 @@ sub doc_to_visual {
 # Convert (visual_row, visual_col_within_row) to document (line, col)
 sub visual_to_doc {
     my ($self, $vrow, $vcol) = @_;
+    return (0, 0) if $vrow < 0;
     $self->_ensure_built();
 
     my $seg = $self->segment_at_visual_row($vrow);
