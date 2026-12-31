@@ -82,65 +82,30 @@ sub new {
 # Backend Detection
 # =============================================================================
 
+# Probe in a child so neither version banners nor errors reach the TUI.
+sub _command_available {
+    my ($command) = @_;
+    my $pid = fork();
+    return 0 unless defined $pid;
+    if (!$pid) {
+        open STDOUT, '>', '/dev/null' or POSIX::_exit(1);
+        open STDERR, '>&', \*STDOUT or POSIX::_exit(1);
+        exec($command, '--version') or POSIX::_exit(1);
+    }
+    return waitpid($pid, 0) == $pid && $? == 0;
+}
+
 sub detect_backend {
     my ($self, $root_path) = @_;
     return $self->{_backend} if $self->{_detected};
-
     $self->{_detected} = 1;
 
-    # 1. Check for git repo
-    if (-d "$root_path/.git") {
-        my $ok = system('git', '--version') == 0;
-        if ($ok) {
-            $self->{_backend} = 'git_grep';
-            return 'git_grep';
-        }
+    # Linked worktrees have a .git file rather than a directory.
+    return $self->{_backend} = 'git_grep' if -e "$root_path/.git" && _command_available('git');
+    for my $command (qw(rg grep)) {
+        return $self->{_backend} = $command if _command_available($command);
     }
-
-    # 2. Check for ripgrep
-    {
-        # Redirect stdout/stderr to /dev/null
-        open my $devnull, '>', '/dev/null' or last;
-        my $pid = fork();
-        if (defined $pid && $pid == 0) {
-            open STDOUT, '>&', $devnull;
-            open STDERR, '>&', $devnull;
-            exec('rg', '--version');
-            exit 1;
-        }
-        close $devnull;
-        if (defined $pid) {
-            waitpid($pid, 0);
-            if ($? == 0) {
-                $self->{_backend} = 'rg';
-                return 'rg';
-            }
-        }
-    }
-
-    # 3. Check for grep
-    {
-        open my $devnull, '>', '/dev/null' or last;
-        my $pid = fork();
-        if (defined $pid && $pid == 0) {
-            open STDOUT, '>&', $devnull;
-            open STDERR, '>&', $devnull;
-            exec('grep', '--version');
-            exit 1;
-        }
-        close $devnull;
-        if (defined $pid) {
-            waitpid($pid, 0);
-            if ($? == 0) {
-                $self->{_backend} = 'grep';
-                return 'grep';
-            }
-        }
-    }
-
-    # 4. Pure Perl fallback
-    $self->{_backend} = 'perl';
-    return 'perl';
+    return $self->{_backend} = 'perl';
 }
 
 sub backend {

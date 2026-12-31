@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 use Test::More;
+use POSIX ();
 use lib 'lib';
 use File::Temp qw(tempdir tempfile);
 use File::Path qw(mkpath);
@@ -39,6 +40,39 @@ subtest 'Backend detection' => sub {
     # Cached on second call
     my $backend2 = $engine->detect_backend('/nonexistent');
     is($backend2, $backend, 'Backend is cached after first detection');
+};
+
+subtest 'Git probes handle worktrees and never print over the editor' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    # The executable deliberately writes to both terminal channels.
+    open my $git, '>', "$dir/git" or die $!;
+    print $git "#!/bin/sh\necho version\necho warning >&2\n";
+    close $git;
+    chmod 0755, "$dir/git" or die $!;
+    local $ENV{PATH} = $dir;
+    for my $kind (qw(repo worktree)) {
+        mkdir "$dir/$kind" or die $!;
+        my $marker = "$dir/$kind/.git";
+        if ($kind eq 'repo') {
+            mkdir $marker or die $!;
+        } else {
+            open my $fh, '>', $marker or die $!;
+            print $fh "gitdir: ../repo/.git\n";
+            close $fh;
+        }
+        my ($out, $name) = tempfile(DIR => $dir);
+        my $pid = fork();
+        die $! unless defined $pid;
+        if (!$pid) {
+            open STDOUT, '>&', $out or die $!;
+            open STDERR, '>&', $out or die $!;
+            my $backend = Zepto::FileSearchEngine->new()->detect_backend("$dir/$kind");
+            POSIX::_exit($backend eq 'git_grep' ? 0 : 1);
+        }
+        waitpid($pid, 0);
+        is($?, 0, "uses git grep in a $kind");
+        is(-s $name, 0, "no probe output in a $kind");
+    }
 };
 
 subtest 'Backend detection in non-git dir' => sub {
