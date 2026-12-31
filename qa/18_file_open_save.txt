@@ -139,22 +139,21 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-FILE-008
-NAME:     Save failure shows user-friendly error (REGRESSION)
+NAME:     Save failure keeps the edited document open
 PRIORITY: P1
 FEATURE:  save error
-RELATED:  bugs.md P2 "Inconsistent error handling"
-
-SETUP
-  File path with no write permissions (e.g. chmod 444, or a path like
-  /root/x.txt as non-root).
+RELATED:  QA-REG-249, QA-PRMT-012
 
 STEPS
-  1. Try to save.
+  1. Edit a temporary file in Zepto.
+  2. Move that file aside and create a directory at its old path.
+  3. Save, then quit.
 
 VERIFY
-  - Error message: "Save failed: Permission denied" (or similar).
-  - No Perl stack trace or file/line info.
-  - Editor remains open and responsive.
+  - The message identifies the failed save and omits Perl internals.
+  - The edits remain visible and quit prompts about unsaved changes.
+  - The original file remains intact. A read-only file alone would be
+    insufficient for this test because atomic rename can replace it.
 
 --------------------------------------------------------------------------------
 
@@ -225,18 +224,20 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-FILE-013
-NAME:     Save As to existing file prompts for overwrite
-PRIORITY: P2
+NAME:     Confirm before overwriting another file
+PRIORITY: P0
 FEATURE:  save-as
+RELATED:  QA-REG-241
 
 STEPS
-  1. ⌃N, type content.
-  2. ⌃S, enter path of an existing file.
+  1. In a new tab, type a draft and press ⌃S.
+  2. Enter the name of an existing file. Decline with N.
+  3. Repeat the save and accept with Y.
 
 VERIFY
-  - Either: prompt "File exists. Overwrite?" appears, OR save proceeds
-    per documented behavior.
-  - No silent data loss.
+  - Each attempt prompts before writing.
+  - N preserves both the original file and the unsaved draft.
+  - Y replaces the existing file with the draft.
 
 --------------------------------------------------------------------------------
 

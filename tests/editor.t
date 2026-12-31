@@ -3214,6 +3214,36 @@ subtest '_jump_to_location switches to existing tab and updates tree' => sub {
        'File tree updated after _jump_to_location');
 };
 
+subtest 'First save must confirm an overwrite before writing' => sub {
+    my $editor = Zepto::Editor->new(terminal => mock_terminal());
+    $editor->cmd_new_file();
+    $editor->handle_input('draft');
+    my $target = create_temp_file("keep me\n");
+    $editor->cmd_save();
+    $editor->handle_input($target);
+    $editor->handle_input("\r");
+    is($editor->{state}, 'prompt', 'first save asks for confirmation');
+    $editor->handle_input('n');
+    is(Zepto::Document->load($target)->text(), 'keep me', 'declining protects the other file');
+    ok(!defined $editor->active_doc()->path(), 'document stays untitled');
+    ok($editor->active_doc()->is_dirty(), 'unsaved work stays dirty');
+};
+
+subtest 'Failed Save As keeps the original destination' => sub {
+    my $file = create_temp_file("content\n");
+    my $editor = Zepto::Editor->new(terminal => mock_terminal());
+    my ($doc) = setup_editor_doc($editor, $file);
+    $doc->insert(0, 'edited ');
+    $editor->cmd_save_as();
+    $editor->handle_input("$file/no-directory.txt");
+    $editor->handle_input("\r");
+    is($doc->path(), $file, 'failed destination does not become the document path');
+    is($editor->active_file_path(), $file, 'tab still points to the original');
+    ok($doc->is_dirty(), 'write failure preserves dirty flag');
+    $editor->cmd_save();
+    is(Zepto::Document->load($file)->text(), 'edited content', 'next save writes the original file');
+};
+
 subtest 'Save As activates syntax highlighting for new filename' => sub {
     my $term = mock_terminal();
     my $editor = Zepto::Editor->new(terminal => $term);
@@ -3223,23 +3253,15 @@ subtest 'Save As activates syntax highlighting for new filename' => sub {
     my $hl = $editor->active_highlighter();
     ok(!$hl->{grammar}, 'New untitled file has no grammar');
 
-    # Simulate Save As: set path, save, update tab, call set_file
-    my $tmpfile = create_temp_file('');
-    my $py_file = $tmpfile . '.py';
-    rename $tmpfile, $py_file;
-
-    my $doc = $editor->active_doc();
-    $doc->set_path($py_file);
-    eval { $doc->save(); };
-    my $tab = $editor->active_tab();
-    $tab->{file_path} = $py_file;
-    $tab->{untitled_name} = undef;
-    $hl->set_file($py_file);
-
+    my $dir = tempdir(CLEANUP => 1);
+    my $py_file = "$dir/script.py";
+    $editor->cmd_save();
+    $editor->handle_input($py_file);
+    $editor->handle_input("\r");
+    is($editor->active_file_path(), $py_file, 'tab tracks the saved file');
+    ok(-f $py_file, 'first save wrote the new file');
     ok($hl->{grammar}, 'Grammar activated after set_file with .py extension');
     like($hl->{grammar_class}, qr/Python/, 'Python grammar detected for .py file');
-
-    unlink $py_file;
 };
 
 # ============================================================================

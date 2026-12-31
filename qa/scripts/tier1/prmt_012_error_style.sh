@@ -3,26 +3,14 @@
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
 qa_header "QA-PRMT-012: Error message style"
 
-# Create read-only file
 file=$(qa_tmpfile_nl "prmt012.txt" "original")
-chmod 444 "$file"
 qa_start "$file"
-
 qa_send "edit"
-qa_keys "ctrl-s"
-sleep 0.5
-
-qa_screen
-# Should show error without Perl trace
-if echo "$QA_SCREEN" | grep -qE "Save failed|Permission|denied|error"; then
-    qa_pass "user-friendly error message shown"
-elif echo "$QA_SCREEN" | grep -qE "at .*\.pm line"; then
-    qa_fail "Perl stack trace leaked to user"
-else
-    qa_skip "error message format unclear"
-fi
-
-qa_keys "ctrl-q"
-sleep 0.2
+mv "$file" "$file.orig"
+mkdir "$file"
+qa_keys ctrl-s
+qa_assert_expect "Save failed" "error identifies the failed operation"
+qa_assert_not_screen 'at .*(\.pm|zepto) line [0-9]+|Carp' "no Perl stack trace"
+qa_keys ctrl-q
 qa_send "n"
 qa_summary

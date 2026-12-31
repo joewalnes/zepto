@@ -1,37 +1,21 @@
 #!/usr/bin/env bash
-# QA-FILE-008: Save failure shows user-friendly error
+# QA-FILE-008 / QA-REG-249: Save failure shows user-friendly error
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
 qa_header "QA-FILE-008: Save failure message"
 
 file=$(qa_tmpfile_nl "file008.txt" "content")
 qa_start "$file"
 
-# Make file read-only
-chmod 444 "$file"
-
+# Replacing a read-only file can succeed by atomic rename. A directory
+# cannot be replaced by the save's temporary file, even as root.
 qa_send "x"
-qa_keys "ctrl-s"
-sleep 0.5
-
-# Should show an error, not crash
-qa_screen
-if echo "$QA_SCREEN" | grep -qiE "save|fail|error|denied|permission|cannot"; then
-    qa_pass "save error message shown"
-else
-    # Editor is still alive — that's the main thing
-    if qa_alive; then
-        qa_pass "editor survived save failure (no crash)"
-    else
-        qa_fail "editor crashed on save failure"
-    fi
-fi
-
-qa_assert_not_screen "die|Carp|at line" "no Perl stack trace"
-
-# Restore permissions for cleanup
-chmod 644 "$file"
-
-qa_keys "ctrl-q"
-sleep 0.2
+mv "$file" "$file.orig"
+mkdir "$file"
+qa_keys ctrl-s
+qa_assert_expect "Save failed" "rename error is visible"
+qa_assert_screen "xcontent" "unsaved edits survive the error"
+qa_assert_file_contains "$file.orig" '^content$' "original data survives"
+qa_keys ctrl-q
+qa_assert_expect "Save changes" "the failed save did not clear the dirty flag"
 qa_send "n"
 qa_summary

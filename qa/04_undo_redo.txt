@@ -110,18 +110,18 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-UNDO-007
-NAME:     Undo affects document state, not just messages (REGRESSION)
-PRIORITY: P1
+NAME:     Undo and redo across a save point
+PRIORITY: P0
 FEATURE:  undo
-RELATED:  bugs.md P3 "Tautological tests verify messages not behavior"
+RELATED:  QA-REG-242
 
 STEPS
-  1. Insert specific text.
-  2. Press ⌃Z.
+  1. Append X to a saved line. Save, then undo.
+  2. Press ⌃Q, cancel with C, then redo with ⌃Y.
 
 VERIFY
-  - Query actual document content (via screen inspection) to confirm
-    text was removed — not just that a message was displayed.
+  - Undo removes X and marks the tab dirty. Quit asks about unsaved changes.
+  - Redo restores X and clears the dirty indicator.
 
 --------------------------------------------------------------------------------
 

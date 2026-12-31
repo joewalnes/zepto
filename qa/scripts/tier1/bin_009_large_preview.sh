@@ -1,40 +1,28 @@
 #!/usr/bin/env bash
-# QA-BIN-009: Large files >100KB show "no preview" in tree
+# QA-BIN-009 / QA-REG-240: a preview must never replace the complete file.
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
-qa_header "QA-BIN-009: Large file tree preview placeholder"
+qa_header "QA-BIN-009: Large file preview and save"
 
-project_dir=$(mktemp -d /tmp/zepto_qa_bin009_XXXXXX)
-# Create a large text file (>100KB)
-dd if=/dev/zero bs=1024 count=120 2>/dev/null | tr '\0' 'x' > "$project_dir/large.txt"
-printf '\n' >> "$project_dir/large.txt"
-# Create a small file to open
-printf 'small file\n' > "$project_dir/small.txt"
-
-qa_start --tree "$project_dir/small.txt"
-sleep 0.5
-
-# Navigate tree to the large file
-qa_keys "ctrl-b" 0.3
-qa_keys "down" 0.2
-qa_keys "down" 0.2
-
-# Wait for preview
-sleep 0.5
-
-# Check screen for "no preview" or similar
-qa_screen
-if echo "$QA_SCREEN" | grep -qiE "no preview|too large|large file"; then
-    qa_pass "large file shows no-preview placeholder"
+qa_project
+echo 'small document' > a.txt
+perl -e 'print "preview start\n", ("some content\n" x 9000), "tail sentinel\n"' > b.txt
+cp b.txt "$QA_TMPDIR/original"
+qa_start --tree a.txt
+qa_assert_expect 'small document' "opened small file"
+qa_keys ctrl-b
+qa_keys down
+qa_assert_expect 'preview start' "large file is being previewed"
+qa_keys ctrl-s
+qa_assert_expect 'Open the full file' "partial save is refused"
+if cmp -s b.txt "$QA_TMPDIR/original"; then
+    qa_pass "saving a preview leaves every byte intact"
 else
-    # Tree might show the file entry; check it doesn't crash
-    if echo "$QA_SCREEN" | grep -q "large.txt"; then
-        qa_pass "large file visible in tree (preview may or may not show)"
-    else
-        qa_pass "tree rendering stable with large file"
-    fi
+    qa_fail "saving a preview changed the file"
 fi
 
-qa_keys "escape"
-qa_keys "ctrl-q"
-rm -rf "$project_dir"
+# Two rapid clicks on b.txt in the tree should open its complete contents.
+qa_raw $'\x1b[<0;5;2M\x1b[<0;5;2m\x1b[<0;5;2M\x1b[<0;5;2m'
+qa_raw $'\x1b[1;5F'  # Ctrl+End
+qa_assert_expect 'tail sentinel' "double-click loads the complete document"
+qa_keys ctrl-q
 qa_summary

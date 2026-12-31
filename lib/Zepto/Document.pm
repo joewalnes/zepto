@@ -10,7 +10,7 @@ use Zepto::VCS::Provider;
 use Zepto::VCS::Git;  # Ensure Git provider is registered
 use Zepto::Diff;
 use File::Temp ();
-use File::Basename qw(dirname);
+use File::Basename qw(basename dirname);
 
 # Undo grouping timeout in seconds (consecutive edits within this window are grouped)
 use constant UNDO_GROUP_TIMEOUT => 1.0;
@@ -31,13 +31,11 @@ sub new {
         path         => $opts{path},
         line_ending  => $opts{line_ending} // "\n",  # LF default
         permissions  => $opts{permissions},
-        dirty        => 0,
+        _clean_depth => 0,  # undo position at the last load/save, undef if discarded
         undo_stack   => [],
         redo_stack   => [],
         # For undo grouping
-        _last_edit_time => 0,
-        _last_edit_type => '',
-        _last_edit_pos  => -1,
+        _last_edit_time => undef,
         _undo_group     => undef,
         _undo_group_depth => 0,  # reentrancy depth for begin/end_undo_group
         # VCS integration
@@ -111,12 +109,15 @@ sub load {
     open my $fh, '<:encoding(UTF-8)', $path
         or die "Cannot open $path: $!";
 
-    my $content;
+    my ($content, $was_truncated);
     if ($opts{max_bytes}) {
-        read($fh, $content, $opts{max_bytes});
-        $content //= '';
-        # Truncate at last newline to avoid partial lines
-        if (length($content) == $opts{max_bytes}) {
+        # The UTF-8 layer reads characters. Look ahead one character so a
+        # file that exactly fits the limit keeps its complete last line.
+        my $n = read($fh, $content, $opts{max_bytes} + 1);
+        die "Cannot read $path: $!" unless defined $n;
+        $was_truncated = $n > $opts{max_bytes};
+        if ($was_truncated) {
+            chop $content;
             my $last_nl = rindex($content, "\n");
             $content = substr($content, 0, $last_nl + 1) if $last_nl >= 0;
         }
@@ -139,10 +140,6 @@ sub load {
 
     # Get file permissions
     my $permissions = (stat($path))[2] & 07777;
-
-    # Track whether we truncated the file for preview
-    my $was_truncated = $opts{max_bytes}
-        && (-s $path) > $opts{max_bytes};
 
     my $doc = $class->new(
         text        => $content,
@@ -170,6 +167,7 @@ sub save {
 
     die "No path specified" unless defined $path;
     die "Cannot save binary file" if $self->{_is_binary};
+    die "Open the full file before saving a preview\n" if $self->{_truncated_preview};
 
     my $content = $self->{buffer}->text();
 
@@ -203,7 +201,7 @@ sub save {
         }
 
         rename $temp_path, $path
-            or die "Cannot rename $temp_path to $path: $!";
+            or die "Cannot replace " . basename($path) . ": $!\n";
     };
 
     if ($@) {
@@ -212,7 +210,7 @@ sub save {
     }
 
     $self->{path} = $path;
-    $self->{dirty} = 0;
+    $self->mark_clean();
     $self->_capture_file_mtime();
 
     return 1;
@@ -257,10 +255,10 @@ sub reload_from_disk {
 
     # Replace buffer content
     $self->{buffer} = Zepto::Buffer->new($content);
-    $self->{dirty} = 0;
+    $self->{_truncated_preview} = 0;
     $self->{_content_version}++;
-    $self->{undo_stack} = [];
-    $self->{redo_stack} = [];
+    $self->clear_history();
+    $self->mark_clean();
     $self->_capture_file_mtime();
 
     # Mark VCS as needing a re-diff
@@ -285,7 +283,12 @@ sub path { $_[0]->{path} }
 sub set_path { $_[0]->{path} = $_[1] }
 sub line_ending { $_[0]->{line_ending} }
 sub set_line_ending { $_[0]->{line_ending} = $_[1] }
-sub is_dirty { $_[0]->{dirty} }
+sub is_dirty {
+    my ($self) = @_;
+    return 1 if $self->{_undo_group} && @{$self->{_undo_group}};
+    return !defined($self->{_clean_depth})
+        || $self->{_clean_depth} != @{$self->{undo_stack}};
+}
 sub content_version { $_[0]->{_content_version} }
 
 # Display name for UI
@@ -313,20 +316,22 @@ sub _push_undo {
     my $now = time();
     my $should_group = 0;
 
+    # Branching after undo can discard the saved revision. Another edit
+    # at the same stack depth must never be mistaken for that revision.
+    if (defined $self->{_clean_depth} && $self->{_clean_depth} > @{$self->{undo_stack}}) {
+        $self->{_clean_depth} = undef;
+    }
+    $self->{redo_stack} = [];
+    $self->{_content_version}++;
+    $self->{_vcs_dirty} = 1;
+
     if ($self->{_undo_group}) {
         push @{$self->{_undo_group}}, $action;
-        $self->{redo_stack} = [];
-        $self->{dirty} = 1;
-        $self->{_content_version}++;
-        $self->{_vcs_dirty} = 1;
-        $self->{_last_edit_time} = $now;
-        $self->{_last_edit_type} = $action->{type};
-        $self->{_last_edit_pos} = $action->{pos};
         return;
     }
 
     # Group consecutive single-char inserts/deletes at adjacent positions
-    if (@{$self->{undo_stack}} > 0) {
+    if (defined $self->{_last_edit_time} && @{$self->{undo_stack}}) {
         my $last = $self->{undo_stack}[-1];
 
         # Same operation type, within timeout, adjacent position.
@@ -368,15 +373,7 @@ sub _push_undo {
         push @{$self->{undo_stack}}, $action;
     }
 
-    # Clear redo stack on new edit
-    $self->{redo_stack} = [];
-
     $self->{_last_edit_time} = $now;
-    $self->{_last_edit_type} = $action->{type};
-    $self->{_last_edit_pos} = $action->{pos};
-    $self->{dirty} = 1;
-    $self->{_content_version}++;
-    $self->{_vcs_dirty} = 1;  # Mark VCS diff as stale
 }
 
 # Insert text at position
@@ -419,9 +416,6 @@ sub delete {
 sub replace {
     my ($self, $start, $end, $text) = @_;
 
-    # Break grouping for complex operations
-    $self->{_last_edit_type} = '';
-
     my $deleted = $self->{buffer}->delete($start, $end - $start);
     $self->{buffer}->insert($start, $text);
 
@@ -458,13 +452,9 @@ sub undo {
 
     push @{$self->{redo_stack}}, $action;
 
-    # Mark clean if we've undone everything
-    $self->{dirty} = @{$self->{undo_stack}} > 0;
     $self->{_content_version}++;
     $self->{_vcs_dirty} = 1;  # Mark VCS diff as stale
-
-    # Break grouping
-    $self->{_last_edit_type} = '';
+    $self->break_undo_group();
 
     return 1;
 }
@@ -486,12 +476,9 @@ sub redo {
     }
 
     push @{$self->{undo_stack}}, $action;
-    $self->{dirty} = 1;
     $self->{_content_version}++;
     $self->{_vcs_dirty} = 1;  # Mark VCS diff as stale
-
-    # Break grouping
-    $self->{_last_edit_type} = '';
+    $self->break_undo_group();
 
     return 1;
 }
@@ -503,20 +490,26 @@ sub can_redo { @{$_[0]->{redo_stack}} > 0 }
 # Clear undo/redo history
 sub clear_history {
     my ($self) = @_;
+    $self->{_clean_depth} = $self->is_dirty() ? undef : 0;
     $self->{undo_stack} = [];
     $self->{redo_stack} = [];
+    $self->{_undo_group} = [] if $self->{_undo_group};
+    $self->break_undo_group();
 }
 
 # Mark document as clean (after save)
 sub mark_clean {
     my ($self) = @_;
-    $self->{dirty} = 0;
+    # A save can split an explicit group without ending its caller's scope.
+    $self->_flush_undo_group() if $self->{_undo_group};
+    $self->{_clean_depth} = scalar @{$self->{undo_stack}};
+    $self->break_undo_group();
 }
 
 # Force break undo grouping (e.g., when cursor moves)
 sub break_undo_group {
     my ($self) = @_;
-    $self->{_last_edit_type} = '';
+    $self->{_last_edit_time} = undef;
 }
 
 # begin/end_undo_group are reentrant: nested begin/end pairs (e.g. a helper
@@ -529,7 +522,7 @@ sub begin_undo_group {
     $self->{_undo_group_depth}++;
     return if $self->{_undo_group_depth} > 1;
     $self->{_undo_group} = [];
-    $self->{_last_edit_type} = '';
+    $self->break_undo_group();
 }
 
 sub end_undo_group {
@@ -538,15 +531,16 @@ sub end_undo_group {
     $self->{_undo_group_depth}--;
     return if $self->{_undo_group_depth} > 0;
 
-    my $group = $self->{_undo_group};
+    $self->_flush_undo_group();
     $self->{_undo_group} = undef;
-    return unless $group && @$group;
+}
 
+sub _flush_undo_group {
+    my ($self) = @_;
+    my $group = $self->{_undo_group};
+    return unless @$group;
     push @{$self->{undo_stack}}, { type => 'group', actions => $group };
-    $self->{redo_stack} = [];
-    $self->{dirty} = 1;
-    $self->{_vcs_dirty} = 1;
-    $self->{_last_edit_type} = '';
+    $self->{_undo_group} = [];
 }
 
 sub _apply_action {

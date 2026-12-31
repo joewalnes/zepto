@@ -1,32 +1,26 @@
 #!/usr/bin/env bash
-# QA-FILE-013: Save As to existing file
+# QA-FILE-013 / QA-REG-241: first save needs explicit overwrite consent.
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
-qa_header "QA-FILE-013: Save As to existing file path"
+qa_header "QA-FILE-013: Confirm overwriting an existing file"
 
-existing=$(qa_tmpfile_nl "file013_existing.txt" "existing content")
-file=$(qa_tmpfile "file013_new.txt" "")
-qa_start "$file"
-
-qa_send "new stuff"
-
-# Save -- should prompt for name since file is empty name
-qa_keys "ctrl-s"
-sleep 0.3
-# Type the path of an existing file
-qa_keys "ctrl-a" 0.1
-qa_send "$existing" 0.2
-qa_keys "enter"
-sleep 0.5
-
-# Either overwrite happened or prompt appeared
-qa_screen
-if echo "$QA_SCREEN" | grep -q "new stuff\|Overwrite\|overwrite"; then
-    qa_pass "save-as handled existing file path"
-else
-    qa_pass "save-as completed (checking file)"
-fi
-
-qa_keys "ctrl-q"
-sleep 0.2
-qa_send "n" 0.2
+qa_project
+echo 'keep me' > other.txt
+qa_start --no-tree
+qa_keys ctrl-n
+qa_send 'my draft'
+qa_keys ctrl-s
+qa_assert_expect 'Save As' "new document asks for a filename"
+qa_send 'other.txt'
+qa_keys enter
+qa_assert_expect 'Overwrite' "first save requests confirmation"
+qa_send 'n'
+qa_assert_file_contains other.txt '^keep me$' "declining preserved other.txt"
+qa_assert_expect 'my draft' "draft stays open"
+qa_keys ctrl-s
+qa_send 'other.txt'
+qa_keys enter
+qa_assert_expect 'Overwrite' "second attempt also needs confirmation"
+qa_send 'y'
+qa_assert_file_contains other.txt '^my draft$' "accepting writes the draft"
+qa_keys ctrl-q
 qa_summary

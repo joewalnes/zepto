@@ -38,20 +38,7 @@ sub cmd_save {
 
     my $doc = $self->active_doc();
 
-    unless ($doc->path()) {
-        # Need to get filename - use footer input (in status bar)
-        $self->open_footer_input(
-            prompt => 'Save As:',
-            on_submit => sub {
-                my ($filename) = @_;
-                $self->_finish_save_as($doc, $filename) if $filename;
-            },
-            on_cancel => sub {
-                $self->show_message("Save cancelled");
-            },
-        );
-        return;
-    }
+    return $self->cmd_save_as() unless defined $doc->path();
 
     eval { $doc->save(); };
     if ($@) {
@@ -115,8 +102,7 @@ sub cmd_save_as {
 sub _finish_save_as {
     my ($self, $doc, $filename) = @_;
 
-    $doc->set_path($filename);
-    eval { $doc->save(); };
+    eval { $doc->save($filename); };
     if ($@) {
         $self->show_error_message(_user_error("Save failed", $@));
         return;

@@ -1723,11 +1723,11 @@ sub handle_mouse_event {
         $self->{mouse_button_down} = 1;
 
         # Check if click is in tab bar (row 1) — but not in tree panel area
-        my $_tree_w = 0;
+        my $tree_width = 0;
         if ($self->{file_tree} && $self->{_show_tree}) {
-            $_tree_w = $self->{file_tree}->panel_width() + 1;
+            $tree_width = $self->{file_tree}->panel_width() + 1;
         }
-        if ($y == 1 && $x > $_tree_w) {
+        if ($y == 1 && $x > $tree_width) {
             $self->handle_tab_bar_click($x);
             # Start tab drag if we clicked on a tab (not close/scroll buttons)
             my @buttons = Zepto::Renderer->get_tab_bar_buttons();
@@ -1743,7 +1743,7 @@ sub handle_mouse_event {
         }
 
         # Ruler bar (row 2) - check for clickable buttons
-        if ($y == 2) {
+        if ($y == 2 && $x > $tree_width) {
             my @buttons = Zepto::Renderer::get_ruler_buttons();
             for my $btn (@buttons) {
                 if ($x >= $btn->{x_start} && $x <= $btn->{x_end}) {
@@ -1770,10 +1770,6 @@ sub handle_mouse_event {
         }
 
         # Check tree panel region (columns 1..tree_width, rows 1+)
-        my $tree_width = 0;
-        if ($self->{file_tree} && $self->{_show_tree}) {
-            $tree_width = $self->{file_tree}->panel_width() + 1;
-        }
         if ($tree_width > 0 && $x <= $tree_width && $y >= 1 && $y < $rows) {
             if ($x == $tree_width) {
                 # Border column — start resize drag
@@ -1818,16 +1814,7 @@ sub handle_mouse_event {
                             # Click on dir → toggle expand/collapse
                             $tree->toggle_current();
                         } elsif ($is_double) {
-                            # Double-click on file → open and focus document
-                            if ($tree->{preview_active}) {
-                                $tree->{preview_active} = 0;
-                                $tree->{preview_path} = undef;
-                                $tree->{pre_preview_tab_index} = undef;
-                            } else {
-                                $self->_load_file($node->{path});
-                            }
-                            $tree->set_current_file($node->{path});
-                            $tree->set_focused(0);
+                            $self->_tree_open_selected();
                         } else {
                             # Single-click on file → preview (like arrow navigation)
                             $self->_tree_preview_current();
@@ -1871,23 +1858,7 @@ sub handle_mouse_event {
         if ($self->{file_tree} && $self->{file_tree}->focused()) {
             my $tree = $self->{file_tree};
             if ($tree->{preview_active}) {
-                # Confirm the preview: keep the tab, init VCS, clean up preview state
-                if ($self->active_doc()->{_is_binary}) {
-                    $self->show_message("Binary file — read only");
-                } elsif ($self->active_doc()->{_truncated_preview}) {
-                    my $path = $tree->{preview_path};
-                    $self->_close_preview_tab();
-                    $self->_load_file($path);
-                } else {
-                    $self->active_doc()->init_vcs();
-                }
-                my $close_idx = $self->_empty_untitled_tab_index($tree->{pre_preview_tab_index});
-                $tree->{preview_active} = 0;
-                $tree->{preview_path} = undef;
-                $tree->{pre_preview_tab_index} = undef;
-                if (defined $close_idx) {
-                    $self->{tab_manager}->remove_tab($close_idx);
-                }
+                $self->_confirm_tree_preview();
                 $tree->set_focused(0);
             } else {
                 $self->_tree_unfocus();
@@ -4757,7 +4728,7 @@ sub _tree_reveal_current {
     }
 }
 
-use constant PREVIEW_MAX_FILE_SIZE => 100_000;  # 100KB — skip preview for large files
+use constant PREVIEW_MAX_FILE_SIZE => 100_000;  # Limit the initial read for large previews
 
 sub _tree_preview_current {
     my ($self) = @_;
@@ -4906,6 +4877,29 @@ sub _empty_untitled_tab_index {
     return $idx;
 }
 
+# Both the tree and document pane can promote a preview. In the pane,
+# the preview path is authoritative even if the tree cursor has moved.
+sub _confirm_tree_preview {
+    my ($self) = @_;
+    my $tree = $self->{file_tree};
+    my $doc = $self->active_doc();
+    if ($doc->{_is_binary}) {
+        $self->show_message("Binary file — read only");
+    } elsif ($doc->{_truncated_preview}) {
+        my $path = $tree->{preview_path};
+        $self->_close_preview_tab();
+        $self->_load_file($path);
+    } else {
+        $doc->init_vcs();
+    }
+
+    my $close_idx = $self->_empty_untitled_tab_index($tree->{pre_preview_tab_index});
+    $tree->{preview_active} = 0;
+    $tree->{preview_path} = undef;
+    $tree->{pre_preview_tab_index} = undef;
+    $self->{tab_manager}->remove_tab($close_idx) if defined $close_idx;
+}
+
 sub _tree_open_selected {
     my ($self) = @_;
     my $tree = $self->{file_tree};
@@ -4919,27 +4913,7 @@ sub _tree_open_selected {
 
     # If previewing this file, confirm it (keep the tab, init VCS now)
     if ($tree->{preview_active}) {
-        # Binary files stay as read-only placeholder
-        if ($self->active_doc()->{_is_binary}) {
-            $self->show_message("Binary file — read only");
-        # Preview may have been truncated for large files — reload fully
-        } elsif ($self->active_doc()->{_truncated_preview}) {
-            my $path = $node->{path};
-            $self->_close_preview_tab();
-            $self->_load_file($path);
-        } else {
-            # Preview was loaded without VCS — initialize it now for gutter indicators
-            $self->active_doc()->init_vcs();
-        }
-        # Check if the pre-preview tab was an empty untitled tab to close
-        my $close_idx = $self->_empty_untitled_tab_index($tree->{pre_preview_tab_index});
-        $tree->{preview_active} = 0;
-        $tree->{preview_path} = undef;
-        $tree->{pre_preview_tab_index} = undef;
-        # Close the empty untitled tab after clearing preview state
-        if (defined $close_idx) {
-            $self->{tab_manager}->remove_tab($close_idx);
-        }
+        $self->_confirm_tree_preview();
     } else {
         # Open file via existing _load_file (handles duplicate detection)
         $self->_load_file($node->{path});

@@ -140,21 +140,19 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-BIN-009
-NAME:     Large files >100KB skipped for tree preview (REGRESSION)
-PRIORITY: P2
+NAME:     Open a partial preview without truncating the file
+PRIORITY: P0
 FEATURE:  tree preview
-RELATED:  bugs.md P0 "File tree preview hides for certain files"
-
-SETUP
-  Large text file >100KB in the tree (e.g. Editor.pm).
+RELATED:  QA-REG-240
 
 STEPS
-  1. Navigate tree to that file.
+  1. Preview a text file over 100 KB with a unique last line.
+  2. Press ⌃S while the tree has focus and compare against the original.
+  3. Double-click the file in the tree, then press Ctrl+End.
 
 VERIFY
-  - Preview shows "(no preview)" or similar.
-  - Does NOT hide the preview entirely (regression).
-  - Does NOT break tree rendering for subsequent files.
+  - Zepto asks to open the full file before saving. Every byte is unchanged.
+  - The full document opens and the last line is visible.
 
 --------------------------------------------------------------------------------
 

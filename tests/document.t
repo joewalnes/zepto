@@ -336,9 +336,73 @@ subtest 'Dirty tracking' => sub {
     ok($doc->is_dirty(), 'Dirty again');
 
     $doc->undo();
-    # After undoing everything, should be clean
-    # But we only undid one action, and there was a mark_clean in between
-    # So it depends on implementation - let's check current behavior
+    is($doc->text(), 'x', 'adjacent typing cannot merge across the save point');
+    ok(!$doc->is_dirty(), 'undo to the saved edit is clean');
+};
+
+subtest 'Save points survive undo, redo and a change of history' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $doc = Zepto::Document->new(text => 'base');
+    $doc->insert(4, 'X');
+    $doc->save("$dir/test.txt");
+    $doc->undo();
+    is($doc->text(), 'base', 'undid the saved edit');
+    ok($doc->is_dirty(), 'undo past the save must prompt on quit');
+    $doc->redo();
+    ok(!$doc->is_dirty(), 'redo to the file on disk is clean');
+    $doc->undo();
+    $doc->begin_undo_group();
+    $doc->insert(4, 'Y');
+    $doc->end_undo_group();
+    ok(!$doc->can_redo(), 'new group discarded the saved branch');
+    $doc->undo();
+    $doc->redo();
+    ok($doc->is_dirty(), 'same depth on another branch is still dirty');
+    $doc->clear_history();
+    $doc->insert(5, 'Z');
+    $doc->undo();
+    ok($doc->is_dirty(), 'clearing history did not save the file');
+    $doc->reload_from_disk();
+    is($doc->text(), 'baseX', 'reload restores the file');
+    ok(!$doc->is_dirty(), 'reload resets the save point');
+    $doc->delete(4, 1);
+    $doc->undo();
+    ok(!$doc->is_dirty(), 'undo to the reloaded file is clean');
+};
+
+subtest 'Save points split nested undo groups' => sub {
+    my $doc = Zepto::Document->new(text => '');
+    $doc->begin_undo_group();
+    $doc->begin_undo_group();
+    $doc->insert(0, 'a');
+    $doc->mark_clean();
+    ok(!$doc->is_dirty(), 'clean within an explicit group');
+    $doc->insert(1, 'b');
+    $doc->end_undo_group();
+    $doc->insert(2, 'c');
+    $doc->end_undo_group();
+    $doc->undo();
+    is($doc->text(), 'a', 'both later edits undo together');
+    ok(!$doc->is_dirty(), 'undo returned to the saved revision');
+};
+
+subtest 'A partial preview cannot replace a complete file' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $file = "$dir/large.txt";
+    my $text = "header\nsecond line\nlast line";
+    Zepto::Document->new(text => $text)->save($file);
+    my $exact = Zepto::Document->load($file, max_bytes => -s $file);
+    is($exact->text(), $text, 'exactly fitting content stays complete');
+    ok(!$exact->{_truncated_preview}, 'no false truncation at the limit');
+    my $preview = Zepto::Document->load($file, max_bytes => 10);
+    is($preview->text(), 'header', 'fixture is truncated');
+    eval { $preview->save() };
+    like($@, qr/preview/i, 'save explains why the preview cannot be written');
+    is(Zepto::Document->load($file)->text(), $text, 'unloaded tail survives save');
+    eval { $preview->save("$dir/copy.txt") };
+    ok(!-e "$dir/copy.txt", 'Save As cannot write a partial copy');
+    $preview->reload_from_disk();
+    ok($preview->save(), 'a full reload makes saving safe');
 };
 
 subtest 'Dirty tracking with undo' => sub {
