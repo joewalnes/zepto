@@ -106,4 +106,39 @@ subtest 'cmd_transform does not deadlock when child writes >64KB to stderr and s
         'stdout was captured correctly despite the large stderr write');
 };
 
+subtest 'Transform services input while the shell writes output' => sub {
+    my $file = create_temp_file(("abcdefgh" x 131072) . "\n");
+    my $editor = Zepto::Editor->new(terminal => mock_terminal());
+    my ($doc) = setup_editor_doc($editor, $file);
+    my $before = $doc->text();
+    $editor->cmd_transform();
+    local $SIG{ALRM} = sub { die "large transform timed out\n" };
+    alarm(5);
+    $editor->{footer_input}->{on_submit}->(q{printf 'prefix:'; cat});
+    alarm(0);
+    ok($doc->text() eq "prefix:$before", 'transformed a full MiB without a pipe deadlock');
+    $doc->undo();
+    ok($doc->text() eq $before, 'undo restores the large input');
+
+    $editor->cmd_transform();
+    $editor->{footer_input}->{on_submit}->(q{printf short});
+    is(length($doc->text()), 5, 'a command may close its input early');
+};
+
+subtest 'Transform respects Unicode and selected newlines' => sub {
+    my $file = create_temp_file("caf\xc3\xa9 \xe2\x98\x83\nnext line\n");
+    my $editor = Zepto::Editor->new(terminal => mock_terminal());
+    my ($doc, $view) = setup_editor_doc($editor, $file);
+    $view->set_cursor(0, 0, 0);
+    $view->set_cursor(1, 0, 1);
+    $editor->cmd_transform();
+    $editor->{footer_input}->{on_submit}->('cat');
+    is($doc->text(), "caf\x{e9} \x{2603}\nnext line", 'keeps the line break and character offsets');
+
+    my $before = $doc->text();
+    $editor->cmd_transform();
+    $editor->{footer_input}->{on_submit}->(q{printf partial; kill -TERM $$});
+    is($doc->text(), $before, 'a signal cannot replace text with partial output');
+};
+
 done_testing;

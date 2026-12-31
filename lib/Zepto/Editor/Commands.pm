@@ -9,11 +9,13 @@ package Zepto::Editor::Commands;
 
 use strict;
 use warnings;
+use utf8;
 
 # Define methods in Zepto::Editor's namespace
 package Zepto::Editor;
 use IPC::Open3;
 use IO::Select;
+use IO::Handle ();
 
 use Symbol 'gensym';
 
@@ -924,6 +926,66 @@ sub cmd_toggle_comment {
     $view->invalidate_wrap_map();
 }
 
+# All three pipes can fill independently. Keep draining stdout and stderr
+# while feeding stdin, including when the command stops reading early.
+sub _run_shell_transform {
+    my ($cmd, $input) = @_;
+    utf8::encode($input);
+    my $err = gensym;
+    my $pid = open3(my $in, my $out, $err, 'sh', '-c', $cmd);
+    my ($output, $errors) = ('', '');
+    my $ok = eval {
+        local $SIG{PIPE} = 'IGNORE';
+        binmode $_, ':raw' for ($in, $out, $err);
+        defined $in->blocking(0) or die "Cannot configure transform input: $!";
+        my $readers = IO::Select->new($out, $err);
+        my $writers = IO::Select->new($in);
+        my $offset = 0;
+        while ($readers->count || $writers->count) {
+            my ($read, $write) = IO::Select->select($readers, $writers, undef);
+            next if !$read && $!{EINTR};
+            die "Cannot monitor transform: $!" unless $read;
+            for my $fh (@$read) {
+                my $n = sysread($fh, my $buf, 65536);
+                next if !defined($n) && $!{EINTR};
+                die "Cannot read transform output: $!" unless defined $n;
+                if (!$n) {
+                    $readers->remove($fh);
+                    close $fh;
+                } elsif ($fh == $out) {
+                    $output .= $buf;
+                } else {
+                    $errors .= $buf;
+                }
+            }
+            if (@$write) {
+                my $n = syswrite($in, $input, 65536, $offset);
+                next if !defined($n) && ($!{EINTR} || $!{EAGAIN});
+                die "Cannot write transform input: $!" if !defined($n) && !$!{EPIPE};
+                $offset += $n if defined $n;
+                if (!$n || $offset == length($input)) {
+                    $writers->remove($in);
+                    close $in;
+                }
+            }
+        }
+        1;
+    };
+    my $error = $@;
+    kill 'KILL', $pid unless $ok;
+    waitpid($pid, 0) == $pid or die "Cannot wait for transform: $!";
+    my $status = $?;
+    die $error unless $ok;
+    if ($status) {
+        utf8::decode($errors);
+        die $errors if length $errors;
+        die "Command terminated by signal " . ($status & 127) . "\n" if $status & 127;
+        die "Command exited with code " . ($status >> 8) . "\n";
+    }
+    utf8::decode($output) or die "Command output is not valid UTF-8\n";
+    return $output;
+}
+
 sub cmd_transform {
     my ($self) = @_;
 
@@ -968,62 +1030,9 @@ sub cmd_transform {
                 $added_newline = 1;
             }
 
-            # Pipe through shell command, capturing both stdout and stderr.
-            #
-            # IMPORTANT: stdout and stderr must be read concurrently, not
-            # sequentially. If the child writes enough to stderr (>~64KB,
-            # the typical OS pipe buffer size) while also writing to
-            # stdout, reading stdout to EOF first blocks the parent
-            # forever while the child blocks writing to a full stderr
-            # pipe nobody is reading yet -- the classic IPC::Open3
-            # synchronous-read deadlock (perldoc IPC::Open3 warns about
-            # this explicitly). Since raw mode disables ISIG, the user
-            # can't even Ctrl-C out. Use IO::Select to drain whichever
-            # handle has data ready, in any order. See bugs.md P1
-            # "cmd_transform can deadlock the whole editor" / QA-REG-187.
-            my ($output, $stderr_text) = ('', '');
-            eval {
-                my $err_fh = gensym;
-                my $pid = open3(my $in_fh, my $out_fh, $err_fh, 'sh', '-c', $cmd);
-                print $in_fh $input;
-                close $in_fh;
-
-                binmode($out_fh, ':raw');
-                binmode($err_fh, ':raw');
-
-                my $sel = IO::Select->new($out_fh, $err_fh);
-                while ($sel->count) {
-                    for my $fh ($sel->can_read) {
-                        my $buf;
-                        my $n = sysread($fh, $buf, 65536);
-                        if (!defined $n || $n == 0) {
-                            # EOF or read error -- stop watching this handle
-                            $sel->remove($fh);
-                            close $fh;
-                            next;
-                        }
-                        if (fileno($fh) == fileno($out_fh)) {
-                            $output .= $buf;
-                        } else {
-                            $stderr_text .= $buf;
-                        }
-                    }
-                }
-                waitpid($pid, 0);
-            };
-
+            my $output = eval { _run_shell_transform($cmd, $input) };
             if ($@) {
                 $self->show_error_message(_user_error("Transform failed", $@));
-                return;
-            }
-
-            # Check for command failure (non-zero exit)
-            my $exit_code = $? >> 8;
-            if ($exit_code != 0) {
-                my $err = $stderr_text // '';
-                chomp $err;
-                $err = "Command exited with code $exit_code" unless length($err);
-                $self->show_error_message($err);
                 return;
             }
 
@@ -1032,8 +1041,9 @@ sub cmd_transform {
                 return;
             }
 
-            # Strip trailing newline that shell commands typically add
-            chomp $output;
+            # Remove only the newline added for the shell. A selected line
+            # break separates this selection from the following text.
+            chomp $output if $added_newline;
 
             # Replace the original text
             $view->clear_selection();

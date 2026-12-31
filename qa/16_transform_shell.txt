@@ -197,12 +197,11 @@ PRIORITY: P3
 FEATURE:  transform newline
 
 STEPS
-  1. Selection that ends with newline.
-  2. Transform with no-op (e.g. tee).
+  1. Select the first of two lines, including its newline.
+  2. Run tr a-z A-Z through Transform via Shell.
 
 VERIFY
-  - Trailing newline preserved.
-  - No extra newline added.
+  - The first line is uppercase. The second line remains separate and unchanged.
 
 --------------------------------------------------------------------------------
 
