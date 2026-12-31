@@ -3,10 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   test:
@@ -50,8 +51,8 @@ jobs:
 
       - name: Install hangon
         run: |
-          go install github.com/joewalnes/hangon@main
-          echo "$HOME/go/bin" >> $GITHUB_PATH
+          go install github.com/joewalnes/hangon@v0.0.0-20260906151457-37d0a3a7a981
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
 
       - name: Build zepto
         run: make build
@@ -59,15 +60,48 @@ jobs:
       - name: Run QA tests
         run: make qa
 
-  notify-failure:
+  ci-issue:
     runs-on: ubuntu-latest
     needs: [test, qa]
-    if: failure()
+    if: "!cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    permissions:
+      contents: read
+      issues: write
     steps:
-      - name: Create failure issue
+      - name: Track the current main branch failure
         uses: actions/github-script@v7
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          QA_RESULT: ${{ needs.qa.result }}
         with:
           script: |
+            const results = [process.env.TEST_RESULT, process.env.QA_RESULT];
+            const failed = results.includes('failure');
+            if (!failed && !results.every(result => result === 'success')) return;
+
+            // A slower run for an older push cannot resolve a newer failure.
+            const { data: main } = await github.rest.repos.getBranch({
+              ...context.repo, branch: 'main',
+            });
+            if (main.commit.sha !== context.sha) return;
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              ...context.repo, state: 'open', labels: 'ci-failure', per_page: 100,
+            });
+            const existing = issues.find(issue =>
+              !issue.pull_request && issue.user?.login === 'github-actions[bot]' &&
+              /^CI failed on main: [0-9a-f]{7}$/.test(issue.title)
+            );
+            if (!failed) {
+              if (existing) {
+                await github.rest.issues.update({
+                  ...context.repo, issue_number: existing.number,
+                  state: 'closed', state_reason: 'completed',
+                });
+              }
+              return;
+            }
+
             const title = `CI failed on main: ${context.sha.slice(0, 7)}`;
             const body = [
               `**Commit:** ${context.sha}`,
@@ -78,29 +112,12 @@ jobs:
               'The CI pipeline failed on a push to `main`. Please investigate.',
             ].join('\n');
 
-            // Check for existing open issue to avoid duplicates
-            const existing = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'ci-failure',
-              per_page: 1,
-            });
-
-            if (existing.data.length > 0) {
-              // Comment on existing issue instead
+            if (existing) {
               await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.data[0].number,
-                body: body,
+                ...context.repo, issue_number: existing.number, body,
               });
             } else {
               await github.rest.issues.create({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                title: title,
-                body: body,
-                labels: ['ci-failure'],
+                ...context.repo, title, body, labels: ['ci-failure'],
               });
             }
