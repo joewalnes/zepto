@@ -17,7 +17,7 @@ A modern, intuitive, terminal text editor. Single file. No dependencies. No conf
 - **Word wrap**, column selection, smart Home/End, location history
 - **Dark and light themes** (`⌃T`)
 - **Transform via shell** (`⌥T`) — pipe selected text through any command
-- **Single file, zero dependencies** — just Perl 5.10+ standard library
+- **Single file, zero dependencies** — uses the Perl standard library
 
 ## Install
 
@@ -35,7 +35,7 @@ Or [download manually](https://github.com/joewalnes/zepto/releases/download/late
 
 ## Requirements
 
-- Perl 5.10+ (standard library only, no CPAN modules)
+- Perl 5.20 or newer recommended. The standard library must include `JSON::PP`, bundled since Perl 5.14. No separate CPAN installation is needed.
 - Any terminal with ANSI support
 
 ## Building from Source

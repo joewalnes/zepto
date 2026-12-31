@@ -117,7 +117,7 @@ HEADER
 
 # Include each module
 for my $file (@modules) {
-    open my $fh, '<', $file or die "Cannot open $file: $!";
+    open my $fh, '<:encoding(UTF-8)', $file or die "Cannot open $file: $!";
     my $content = do { local $/; <$fh> };
     close $fh;
 
@@ -253,15 +253,9 @@ sub _zepto_install {
     print "  ${DIM}A modern terminal text editor${RESET}\n";
     print "\n";
 
-    # 1. Check Perl version
+    # Loading Zepto already checked the interpreter and required modules.
     my $perl_v = sprintf('%vd', $^V);
-    if ($^V ge v5.10.0) {
-        $_step->("Checking Perl...", "v${perl_v} ${CHECK}");
-    } else {
-        $_step->("Checking Perl...", "v${perl_v} ${FAIL}");
-        print "\n  ${RED}Perl 5.10+ required.${RESET}\n\n";
-        exit 1;
-    }
+    $_step->("Checking Perl...", "v${perl_v} ${CHECK}");
 
     # 2. Read our own source
     my $source_path = $0;

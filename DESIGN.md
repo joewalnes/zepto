@@ -22,7 +22,7 @@ Perl is the most portable scripting language for system environments:
 | Ruby     | Often missing on minimal systems                   | Yes          | Good               |
 | Go/Rust  | Requires compilation per platform                  | Binary       | Excellent          |
 
-Perl 5.10+ is installed by default on virtually every Unix-like system. It has:
+Zepto uses Perl's standard library, including `JSON::PP` for saved state. Perl 5.14 was the first stable release to bundle that module. We recommend Perl 5.20 or newer. Perl provides
 - Native POSIX terminal control (termios)
 - Excellent UTF-8 support
 - Fast startup (~20ms)

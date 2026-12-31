@@ -301,7 +301,7 @@ PRIORITY: P1
 FEATURE:  packaging
 
 SETUP
-  Fresh environment with only Perl 5.10+ standard library available
+  Fresh environment with only the Perl 5.20+ standard library available
   (no CPAN modules installed).
 
 STEPS

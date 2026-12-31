@@ -2,7 +2,7 @@
 
 Zepto is a modern, intuitive terminal text editor.
 
-It's a single file with zero dependencies - just Perl 5.10+ and a terminal.
+Zepto runs from a single file with the Perl standard library and a terminal. Perl 5.20 or newer is recommended.
 No plugins, no config files, no package managers. Download it and go.
 
 ## Philosophy
