@@ -396,44 +396,19 @@ use constant {
     CURSOR_POSITIONS_MAX  => 200,
 };
 
-# Save the current search term to history (called when exiting find mode)
-sub _save_find_history {
-    my ($self, $term) = @_;
-    return unless defined $term && length($term);
-
+# Keep each history newest-first, deduplicated and bounded.
+sub _save_history_entry {
+    my ($self, $key, $value, $limit) = @_;
+    return unless defined $value && length $value;
     my $history = $self->{state_store}->get('history');
-    my @terms = @{$history->{find_history} || []};
-    @terms = grep { $_ ne $term } @terms;
-    unshift @terms, $term;
-    splice @terms, FIND_HISTORY_MAX if @terms > FIND_HISTORY_MAX;
-    $self->{state_store}->put('history', { find_history => \@terms });
+    my @items = ($value, grep { $_ ne $value } @{$history->{$key} || []});
+    splice @items, $limit if @items > $limit;
+    $self->{state_store}->put('history', { $key => \@items });
 }
 
-# Save the current replace string to history
-sub _save_replace_history {
-    my ($self, $term) = @_;
-    return unless defined $term && length($term);
-
-    my $history = $self->{state_store}->get('history');
-    my @terms = @{$history->{replace_history} || []};
-    @terms = grep { $_ ne $term } @terms;
-    unshift @terms, $term;
-    splice @terms, FIND_HISTORY_MAX if @terms > FIND_HISTORY_MAX;
-    $self->{state_store}->put('history', { replace_history => \@terms });
-}
-
-# Save a transform command to history
-sub _save_transform_history {
-    my ($self, $cmd) = @_;
-    return unless defined $cmd && length($cmd);
-
-    my $history = $self->{state_store}->get('history');
-    my @cmds = @{$history->{transform_history} || []};
-    @cmds = grep { $_ ne $cmd } @cmds;
-    unshift @cmds, $cmd;
-    splice @cmds, TRANSFORM_HISTORY_MAX if @cmds > TRANSFORM_HISTORY_MAX;
-    $self->{state_store}->put('history', { transform_history => \@cmds });
-}
+sub _save_find_history      { $_[0]->_save_history_entry('find_history', $_[1], FIND_HISTORY_MAX) }
+sub _save_replace_history   { $_[0]->_save_history_entry('replace_history', $_[1], FIND_HISTORY_MAX) }
+sub _save_transform_history { $_[0]->_save_history_entry('transform_history', $_[1], TRANSFORM_HISTORY_MAX) }
 
 # Get find/replace/transform history
 sub find_history      { $_[0]->{state_store}->get('history')->{find_history} || [] }

@@ -2600,6 +2600,25 @@ subtest 'Normal mode: right arrow still wraps at EOL' => sub {
 # Recent files tracking
 # =============================================================================
 
+subtest 'Command histories are bounded, separate and newest first' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $editor = Zepto::Editor->new(
+        terminal => mock_terminal(),
+        state_store => Zepto::StateStore->new(base_dir => $dir),
+    );
+    $editor->_save_find_history("find $_") for 1 .. 31;
+    $editor->_save_find_history('find 2');
+    $editor->_save_find_history('');
+    $editor->_save_replace_history('0');
+    $editor->_save_transform_history('sort');
+    $editor->_save_transform_history('cat');
+    $editor->_save_transform_history('sort');
+    is_deeply($editor->find_history(), ['find 2', map { "find $_" } reverse 3 .. 31],
+        'evicts the oldest and moves a duplicate to the front');
+    is_deeply($editor->replace_history(), ['0'], 'keeps a zero replacement');
+    is_deeply($editor->transform_history(), [qw(sort cat)], 'reuses commands independently');
+};
+
 subtest 'Recent files - tracking and ordering' => sub {
     my $tmpdir = tempdir(CLEANUP => 1);
     my $editor = Zepto::Editor->new(
