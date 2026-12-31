@@ -94,18 +94,18 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-TAB-005
-NAME:     Close dirty tab shows save prompt
+NAME:     Closing a modified named tab saves it
 PRIORITY: P0
 FEATURE:  tab close
 
 STEPS
-  1. Edit a file (dirty).
+  1. Open two files and edit the second.
   2. Press ⌃W.
 
 VERIFY
-  - Prompt: "Save changes to <name>? [S]ave [D]iscard [C]ancel".
-  - Pills with icons visible.
-  - S saves + closes, D closes without saving, C cancels.
+  - The second file contains the edit on disk and its tab closes.
+  - The first file becomes active. A save failure keeps the dirty tab open.
+  - Use ⌃Q for a save, discard or cancel prompt.
 
 --------------------------------------------------------------------------------
 
@@ -118,7 +118,7 @@ STEPS
   1. Click the × on a tab.
 
 VERIFY
-  - Tab closes (with save prompt if dirty).
+  - The named tab closes after saving any edits. A failed save keeps it open.
 
 --------------------------------------------------------------------------------
 
@@ -293,17 +293,16 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-TAB-016
-NAME:     Closing last tab quits or leaves empty tab
-PRIORITY: P2
+NAME:     Closing the last named tab exits Zepto
+PRIORITY: P1
 FEATURE:  tab close
 
 STEPS
-  1. Single tab open.
-  2. ⌃W.
+  1. Open one file and press ⌃W.
+  2. Repeat after editing the file.
 
 VERIFY
-  - Editor either quits, or leaves one empty untitled tab per spec.
-  - Consistent and non-crashing behavior.
+  - Zepto exits both times. In the second case the edit is saved first.
 
 --------------------------------------------------------------------------------
 

@@ -44,7 +44,7 @@
 - Full tab bar with click, drag-to-reorder, close buttons, and scroll arrows
 - Switch tabs by number, keyboard, or mouse
 - Modified indicator and git status tinting on tab labels
-- Unsaved-changes prompt on close (Save / Discard / Cancel)
+- Ctrl+W saves edits to a named file before closing its tab. Ctrl+Q prompts to save, discard or cancel.
 
 ## Syntax Highlighting -- 52 Languages
 

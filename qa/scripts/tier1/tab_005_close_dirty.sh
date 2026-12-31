@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# QA-TAB-005: Close dirty tab shows save prompt
+# QA-TAB-005: Closing a dirty named tab saves it
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
-qa_header "QA-TAB-005: Close dirty tab prompt"
+qa_header "QA-TAB-005: Save and close dirty tab"
 
 # Need two tabs so ctrl-w doesn't exit the whole editor
 file1=$(qa_tmpfile_nl "tab005a.txt" "file A")
@@ -13,17 +13,16 @@ sleep 0.3
 qa_keys "alt-." 0.5
 qa_send "edit" 0.5
 
-# Close dirty tab with Ctrl+W
-qa_keys "ctrl-w"
-sleep 0.5
-
-qa_assert_expect "Save|Discard|Cancel" "save prompt appears"
-
-# Discard with N — should close tab 2 and switch to tab 1
-qa_send "n" 0.3
-
-qa_assert_expect "file A" "tab 1 active after closing tab 2"
-qa_assert_not_screen "tab005b" "tab 2 no longer in tab bar"
-
-qa_keys "ctrl-q"
+qa_assert_expect 'editfile B' "the second tab is dirty"
+qa_keys ctrl-w
+qa_assert_expect 'file A' "first tab is active"
+qa_assert_file_contains "$file2" '^editfile B$' "closing saved the second tab"
+# The status message can still say "Saved: tab005b.txt".
+qa_screen
+if [[ "${QA_SCREEN%%$'\n'*}" == *tab005b* ]]; then
+    qa_fail 'second tab closed'
+else
+    qa_pass 'second tab closed'
+fi
+qa_keys ctrl-q
 qa_summary

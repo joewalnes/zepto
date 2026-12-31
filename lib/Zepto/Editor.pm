@@ -2273,7 +2273,7 @@ sub _handle_tab_drag {
     my ($self, $x, $y) = @_;
 
     # Only reorder while dragging on the tab bar row
-    return unless $y == 2;
+    return unless $y == 1;
 
     my $from = $self->{tab_dragging};
     my $tm = $self->{tab_manager};

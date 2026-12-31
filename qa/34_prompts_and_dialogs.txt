@@ -9,25 +9,25 @@ warning icon.
 --------------------------------------------------------------------------------
 
 ID:       QA-PRMT-001
-NAME:     Save-changes prompt appears on close dirty tab (REGRESSION)
+NAME:     Quitting with a dirty tab prompts before exit
 PRIORITY: P0
 FEATURE:  prompt save
 RELATED:  bugs.md P2 "Save changes prompt: more prominent"
 
 STEPS
   1. Edit a file (dirty).
-  2. Press ⌃W.
+  2. Press ⌃Q.
 
 VERIFY
   - Prompt shown with amber background (warning color).
   - ⚠ warning icon visible.
-  - Three pill buttons: `💾 Save S`, `✗ Discard D`, `Cancel C`.
+  - The prompt offers Save (Y), Discard (N) and Cancel (C).
   - Pills have rounded caps and icons.
 
 --------------------------------------------------------------------------------
 
 ID:       QA-PRMT-002
-NAME:     S saves and closes
+NAME:     Y saves and quits
 PRIORITY: P1
 FEATURE:  prompt save
 
@@ -35,7 +35,7 @@ SETUP
   Save-changes prompt visible.
 
 STEPS
-  1. Press S.
+  1. Press Y.
 
 VERIFY
   - File saved.
@@ -44,12 +44,12 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-PRMT-003
-NAME:     D discards and closes
+NAME:     N discards and quits
 PRIORITY: P1
 FEATURE:  prompt save
 
 STEPS
-  1. Press D.
+  1. Press N.
 
 VERIFY
   - Tab closed.
@@ -58,7 +58,7 @@ VERIFY
 --------------------------------------------------------------------------------
 
 ID:       QA-PRMT-004
-NAME:     C cancels the close
+NAME:     C cancels quitting
 PRIORITY: P1
 FEATURE:  prompt save
 
@@ -186,7 +186,7 @@ PRIORITY: P2
 FEATURE:  prompt error
 
 STEPS
-  1. Trigger save error (permission denied).
+  1. Trigger a save error as in QA-FILE-008.
   2. Observe message.
 
 VERIFY
