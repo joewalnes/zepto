@@ -94,9 +94,10 @@ interactively (via `hangon` or tmux), always:
 
 1. Run `make build` first.
 2. Run `hangon gc` to reap dead/orphaned sessions (safe — never touches live sessions, including other agents' concurrent ones; avoid `hangon stopall`, which requires `--force` and kills everything sharing the state dir).
-3. Use `hangon start process --name zepto -- ./zepto <file>` to launch.
-4. Use `hangon screen zepto` to capture what's on screen.
-5. Use `hangon keys` / `hangon send` for input.
+3. Use the [isolated session example](../CLAUDE.md#example-workflow). Give each run a unique Hangon name and a disposable directory. Pass `--state-dir` and `--no-system-clipboard` to Zepto.
+4. Check the screen and saved files before stopping that session.
+
+For scripted runs, `qa_start` supplies those flags. Call `qa_project` or `qa_git_repo` directly so the script changes to its disposable project. Command substitution would leave the script in the checkout. The runner exits unsuccessfully for an empty test selection, a script with no assertions, or an interrupted script. Use `--list` to inspect a filter without running it.
 
 See `CLAUDE.md` in the repo root for full testing workflow standards.
 

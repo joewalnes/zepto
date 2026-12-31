@@ -20,7 +20,7 @@ use Zepto::Highlighter;
 sub mock_terminal {
     my ($in_fh, $in_name) = tempfile(UNLINK => 1);
     my ($out_fh, $out_name) = tempfile(UNLINK => 1);
-    return Zepto::Terminal->new(in => $in_fh, out => $out_fh);
+    return Zepto::Terminal->new(in => $in_fh, out => $out_fh, no_system_clipboard => 1);
 }
 
 # Helper to create temp file with content

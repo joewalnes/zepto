@@ -288,9 +288,16 @@ subtest 'Clipboard command detection' => sub {
     }
 };
 
+# Observe OSC 52 on a filehandle without touching a real clipboard.
+sub clipboard_terminal {
+    no warnings 'redefine';
+    local *Zepto::Terminal::_detect_clipboard_commands = sub {};
+    return Zepto::Terminal->new(@_);
+}
+
 subtest 'copy_to_clipboard generates OSC 52' => sub {
     my ($out_fh, $out_name) = tempfile(UNLINK => 1);
-    my $term = Zepto::Terminal->new(out => $out_fh);
+    my $term = clipboard_terminal(out => $out_fh);
 
     $term->copy_to_clipboard("hello");
 
@@ -304,7 +311,7 @@ subtest 'copy_to_clipboard generates OSC 52' => sub {
 
 subtest 'copy_to_clipboard handles empty/undef' => sub {
     my ($out_fh, $out_name) = tempfile(UNLINK => 1);
-    my $term = Zepto::Terminal->new(out => $out_fh);
+    my $term = clipboard_terminal(out => $out_fh);
 
     $term->copy_to_clipboard('');
     $term->copy_to_clipboard(undef);
@@ -318,7 +325,7 @@ subtest 'copy_to_clipboard handles empty/undef' => sub {
 
 subtest 'copy_to_clipboard handles wide characters' => sub {
     my ($out_fh, $out_name) = tempfile(UNLINK => 1);
-    my $term = Zepto::Terminal->new(out => $out_fh);
+    my $term = clipboard_terminal(out => $out_fh);
 
     # Copy text with double-width CJK characters — should not crash
     my $wide_text = "\x{4e16}\x{754c}";  # 世界 (CJK characters)
@@ -334,13 +341,13 @@ subtest 'copy_to_clipboard handles wide characters' => sub {
 
     # Also test emoji (multi-byte + wide display)
     my ($out_fh2, $out_name2) = tempfile(UNLINK => 1);
-    my $term2 = Zepto::Terminal->new(out => $out_fh2);
+    my $term2 = clipboard_terminal(out => $out_fh2);
     eval { $term2->copy_to_clipboard("\x{1f600}") };  # 😀
     is($@, '', 'No crash copying emoji');
 };
 
 subtest 'paste_from_clipboard returns string' => sub {
-    my $term = Zepto::Terminal->new();
+    my $term = clipboard_terminal();
 
     # Should return a string (possibly empty if no clipboard support)
     my $result = $term->paste_from_clipboard();
@@ -349,21 +356,14 @@ subtest 'paste_from_clipboard returns string' => sub {
 };
 
 subtest 'paste_from_clipboard decodes UTF-8' => sub {
-    plan skip_all => 'Requires macOS pbcopy/pbpaste' unless $^O eq 'darwin';
-
-    my $term = Zepto::Terminal->new();
-
-    # Copy a unicode string via pbcopy, then paste it back
-    my $test_str = "box ─ drawing \x{2500} emoji \x{1f600}";
-    my $bytes = $test_str;
-    utf8::encode($bytes);
-    my $pid = open(my $pipe, '|-', 'pbcopy');
-    if ($pid) {
-        binmode($pipe, ':raw');
-        print $pipe $bytes;
-        close $pipe;
-    }
-
+    my $dir = tempdir(CLEANUP => 1);
+    my ($out) = tempfile(UNLINK => 1);
+    my $term = clipboard_terminal(out => $out);
+    $term->{_clipboard_copy_cmd} = [$^X, '-e',
+        'open my $fh, ">:raw", $ARGV[0] or die $!; binmode STDIN; print $fh <STDIN>', "$dir/clip"];
+    $term->{_clipboard_paste_cmd} = ['cat', "$dir/clip"];
+    my $test_str = "box \x{2500}\nemoji \x{1f600}";
+    ok($term->copy_to_clipboard($test_str), 'wrote to the private clipboard process');
     my $result = $term->paste_from_clipboard();
     ok(utf8::is_utf8($result), 'Pasted text has UTF-8 flag set');
     is($result, $test_str, 'UTF-8 round-trip through clipboard preserves characters');

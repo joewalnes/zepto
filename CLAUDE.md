@@ -182,33 +182,34 @@ make build
 # or processes on the same machine, and has caused real incidents this way.
 hangon gc
 
-# Start zepto in a session — always pass --state-dir pointing at a scratch
-# directory. Without it, zepto reads/writes your real ~/.config/zepto
-# preferences and history (see bugs.md QA-REG-162 for an incident where
-# skipping this flipped real preferences on a dev machine).
-hangon start process --name zepto -- ./zepto --state-dir /tmp/zepto-qa-state /tmp/testfile.txt
+# Give each run its own state, file and terminal session.
+scratch=$(mktemp -d) || exit 1
+session="zepto-$$"
+printf 'sample\n' > "$scratch/test.txt"
+hangon start process --name "$session" -- ./zepto --state-dir "$scratch/state" --no-system-clipboard "$scratch/test.txt"
 
 # Wait for it to load, then inspect the screen
 sleep 1
-hangon screen zepto
+hangon screen "$session"
 
 # Type text, send keys, observe results
-hangon send zepto "hello world"
-hangon keys zepto "enter"
-hangon keys zepto "ctrl-s"
+hangon send "$session" "hello world"
+hangon keys "$session" "enter"
+hangon keys "$session" "ctrl-s"
 sleep 0.3
-hangon screen zepto                # see current screen state
+hangon screen "$session"                # see current screen state
 
 # Clean up
-hangon keys zepto "ctrl-q"
-hangon stop zepto
+hangon keys "$session" "ctrl-q"
+hangon stop "$session"
+rm -rf -- "$scratch"
 ```
 
 #### Command reference
 
 | Command | Description |
 |---------|-------------|
-| `hangon start process --name NAME -- ./zepto FILE` | Start a session |
+| `hangon start process --name NAME -- ./zepto --state-dir DIR --no-system-clipboard FILE` | Start a session |
 | `hangon screen NAME` | Capture current terminal screen as text |
 | `hangon send NAME "text"` | Type literal characters |
 | `hangon sendline NAME "text"` | Type text + Enter |
@@ -314,7 +315,7 @@ Configuration for running a parallel agent fleet (`/go-team`) unattended on this
 
 ### Verification recipe
 
-The **Testing Workflow** section above (build → `hangon gc` → `hangon start process --name <unique> --state-dir <scratch> -- ./zepto <file>` → interact → `make test`) is the real end-to-end recipe — it drives the actual compiled binary, not just unit tests. Every agent's claim must be reproduced this way, not trusted from its report. `make check && make build && make test` is the fast gate; interactive `hangon` verification is required in addition for any change touching key handling, commands, or rendering (Rule 2 — no exceptions for "just a bug fix").
+The **Testing Workflow** section above (build → `hangon gc` → `hangon start process --name <unique> -- ./zepto --state-dir <scratch> --no-system-clipboard <file>` → interact → `make test`) is the real end-to-end recipe — it drives the actual compiled binary, not just unit tests. Every agent's claim must be reproduced this way, not trusted from its report. `make check && make build && make test` is the fast gate; interactive `hangon` verification is required in addition for any change touching key handling, commands, or rendering (Rule 2 — no exceptions for "just a bug fix").
 
 ### Shared singletons — must not collide
 

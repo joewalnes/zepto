@@ -32,16 +32,14 @@ qa_header "QA-REG-162: StateStore default isolation (docs + real --state-dir run
 #    `./zepto FILE` invocation, so anyone following it literally is safe.
 # ---------------------------------------------------------------------------
 claude_md="$(dirname "$0")/../../../CLAUDE.md"
-if [[ -f "$claude_md" ]]; then
-    example_line=$(grep -m1 'hangon start process --name zepto -- \./zepto' "$claude_md" || true)
-    if [[ -n "$example_line" ]] && echo "$example_line" | grep -q -- '--state-dir'; then
-        qa_pass "CLAUDE.md's Testing Workflow example uses --state-dir"
-    else
-        qa_fail "CLAUDE.md's Testing Workflow example uses --state-dir" \
-            "example line: ${example_line:-<not found>}"
-    fi
+# Check the actual command and its Zepto arguments, independent of the
+# session name. A command-reference table elsewhere must not satisfy this.
+example_line=$(grep -m1 '^hangon start process .* -- \./zepto ' "$claude_md" || true)
+if [[ "$example_line" == *" --state-dir "* && "$example_line" == *" --no-system-clipboard "* ]]; then
+    qa_pass "documented session isolates preferences and clipboard"
 else
-    qa_fail "CLAUDE.md's Testing Workflow example uses --state-dir" "CLAUDE.md not found at $claude_md"
+    qa_fail "documented session isolates preferences and clipboard" \
+        "example line: ${example_line:-<not found>}"
 fi
 
 # ---------------------------------------------------------------------------
