@@ -14,6 +14,7 @@ Priority scale:
 - QA-REG-236. Ten color checks targeted the default tmux server after hangon moved to its own socket. Resizing silently failed for the same reason. The shared helpers now use hangon's socket for ANSI capture and its resize command for geometry changes.
 - QA-REG-237. Two tree tests expected the old Save S label and QA-TAB-015 clicked a fixed column inside the tree. They now check Save ⌃S and locate the tab by its filename.
 - QA-REG-238. Under parallel load QA-PERF-021 sometimes read an empty cursor position before the large file rendered. Wait for the first line before checking the cursor and starting the timed scroll.
+- QA-REG-239. QA-FILE-014 exited before opening Zepto on runners without a Git identity. It now uses `qa_git_repo` to configure the author in the temporary repository and checks the saved file on disk.
 - QA-REG-115. QA-SESS-003 intermittently reported a missing explicit-file tab despite the expected text in the failure snapshot. Poll for the decorated tab after restart as for the restored tabs.
 
 ## Feature requests

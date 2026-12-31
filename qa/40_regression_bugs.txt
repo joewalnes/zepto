@@ -3977,3 +3977,13 @@ PRIMARY:  QA-PERF-021
 QA:       perf_021_scroll_large_file.sh
 VERIFY:   Run under parallel load. Confirm the first line renders and the
           cursor starts on line 1 before timing the 12 PageDown presses.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-239
+NAME:     Save a tracked file without a global Git identity
+PRIMARY:  QA-FILE-014
+QA:       qa/scripts/tier1/file_014_save_vcs_gutter.sh
+VERIFY:   Run with an empty home directory. The initial commit must use the
+          temporary repository's Git identity. After Ctrl+S, test.txt must
+          contain "original line modified" and the editor must remain open.
