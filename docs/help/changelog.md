@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-31
+
+- Large file previews protect the full file until you open it. Double-click a file in the tree to load it completely.
+- Saving a new document asks before overwriting an existing file. A failed Save As keeps the original destination.
+- Undo and redo now track the saved version, so quitting warns when you have undone a saved edit.
+- Column paste keeps every row that fits. Dragging above wrapped text selects back to the start of the file.
+- Drag tabs along the top row to reorder them.
+- Shell transforms handle large selections, Unicode text and selected line breaks. Failed commands leave the document intact.
+- Find in Files uses Git in linked worktrees and keeps version banners out of the editor.
+
 ## 2026-09-01
 
 - Fixed the cursor being left outside the document's valid line numbers after undoing a pasted block of text. Previously, pasting several lines and then pressing Undo could leave the position indicator pointing at a line that no longer existed (e.g. "6:1" in a 3-line file) — and the next character you typed was silently inserted somewhere other than where the cursor appeared, so text ended up in the wrong place with no warning. The cursor now always stays within the document after any Undo or Redo

@@ -3987,3 +3987,93 @@ QA:       qa/scripts/tier1/file_014_save_vcs_gutter.sh
 VERIFY:   Run with an empty home directory. The initial commit must use the
           temporary repository's Git identity. After Ctrl+S, test.txt must
           contain "original line modified" and the editor must remain open.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-240
+NAME:     Protect the unloaded tail of a large preview
+PRIMARY:  QA-BIN-009
+QA:       qa/scripts/tier1/bin_009_large_preview.sh
+VERIFY:   Compare the entire file before and after Ctrl+S, then double-click
+          its second-row tree entry and verify the last line loads.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-241
+NAME:     Confirm the first save and preserve the path on failure
+PRIMARY:  QA-FILE-013
+QA:       qa/scripts/tier1/file_013_save_as_existing.sh
+VERIFY:   Decline and accept an overwrite in turn. Also run tests/editor.t
+          to check that failed Save As keeps the original destination.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-242
+NAME:     Track the saved revision across undo and redo
+PRIMARY:  QA-UNDO-007
+QA:       qa/scripts/tier1/undo_007_after_save.sh
+VERIFY:   Undo a saved edit and check the quit prompt. Cancel and redo.
+          The tab is clean only at the saved revision.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-243
+NAME:     Column paste near the end keeps every row that fits
+PRIMARY:  QA-CLIP-007, QA-COL-004
+QA:       qa/scripts/tier1/clip_007_column_paste.sh
+VERIFY:   Paste a three-row rectangle with one or two remaining lines.
+          Check the target text and undo the entire paste once.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-244
+NAME:     Dragging above wrapped text clamps to the first character
+PRIMARY:  QA-MS-003
+QA:       qa/scripts/tier1/reg_244_wrap_drag.sh
+VERIFY:   Drag to the ruler and replace the selection. The beginning is
+          removed and the last line remains intact.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-245
+NAME:     Stream a large shell transform without blocking
+PRIMARY:  QA-XFM-009, QA-XFM-012
+QA:       qa/scripts/tier1/reg_245_transform_stream.sh
+VERIFY:   Prefix a selection larger than both pipes. Check the first and
+          final lines on disk, Unicode text and selected line endings.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-246
+NAME:     Drag tabs along the tab bar
+PRIMARY:  QA-TAB-008
+QA:       qa/scripts/tier1/tab_008_drag.sh
+VERIFY:   Drag across the ruler and then across the tabs. Only the second
+          drag reorders the tabs and the moved document stays active.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-247
+NAME:     Find in Files recognizes a linked Git checkout
+PRIMARY:  QA-FIF-002
+QA:       qa/scripts/tier1/reg_247_worktree_search.sh
+VERIFY:   Use a separate Git directory. Search for a marker in both tracked
+          and untracked files. Only the indexed file should appear.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-248
+NAME:     Keep Unicode punctuation intact in the built editor
+PRIMARY:  QA-BIN-001
+QA:       qa/scripts/tier1/bin_001_placeholder.sh
+VERIFY:   Open a binary file after make build. Verify that the placeholder
+          has a single em dash, matching the source module.
+
+--------------------------------------------------------------------------------
+
+ID:       QA-REG-249
+NAME:     Show the failed save operation on a narrow terminal
+PRIMARY:  QA-FILE-008, QA-PRMT-012
+QA:       qa/scripts/tier1/file_008_save_fail.sh
+VERIFY:   Replace the destination with a directory. The error names the
+          failed operation and the edited buffer stays dirty.

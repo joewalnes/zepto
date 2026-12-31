@@ -1,6 +1,6 @@
 # Asks
 
-The user's own requests, tracked separately from machine-found work (`bugs.md`'s "Still open" list, `/scorecard` findings). Ranked highest-priority first. One agent must always be working the top open item here before dispatching anything from the general backlog — see `CLAUDE.md`'s "Agent operations" section.
+The user's own requests, tracked separately from machine-found work (`bugs.md` follow-ups, `/scorecard` findings). Ranked highest-priority first. One agent must always be working the top open item here before dispatching anything from the general backlog — see `CLAUDE.md`'s "Agent operations" section.
 
 Mark an item `[DONE — <date>, <commit/PR ref>]` in place when finished. Don't delete or renumber; this file is short-lived state, not an archive, but keep the ordering stable while items are open so cross-references don't break.
 
@@ -18,7 +18,9 @@ Reported live, exact repro not initially pinned down by the user: *"I pasted a b
 
 ## 1. Get every `/scorecard` category to B- or better (2026-09-01)
 
-Full scorecard report: see `bugs.md`'s 2026-09-01 entries and the conversation where it was run. Current grades below B-:
+**2026-12-31 progress.** The [focused review](docs/CODE_QUALITY.md#december-2026-review) puts documentation at B and DRY at B−. Shared history, preview, save and search paths now have regression coverage. Keep the grammar files independent and preserve the different click and hover rules for pills. The original findings below describe the September baseline. A full regrade remains open.
+
+### September baseline
 
 | Category | Grade | What's needed |
 |---|---|---|

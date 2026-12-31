@@ -8,6 +8,22 @@ Priority scale:
 
 ---
 
+### Fixed on 2026-12-31
+
+| Priority | Regression | Fix |
+|---|---|---|
+| P0 | QA-REG-240 | A partial tree preview could replace a complete file. Refuse partial saves and load the full document on confirmation, including double-clicks in tree row two. |
+| P0 | QA-REG-241 | First save bypassed overwrite confirmation. Route it through Save As and change the document path only after a successful write. |
+| P0 | QA-REG-242 | Undo after saving could suppress the quit warning. Track the saved revision and invalidate it when new edits discard that history. |
+| P1 | QA-REG-243 | An overflowing column paste discarded every row. Limit the paste to available lines before working backwards. |
+| P0 | QA-REG-244 | A drag above wrapped text selected through EOF. Clamp negative visual rows to the start of the document. |
+| P0 | QA-REG-245 | Large shell transforms could freeze Zepto. Service all three pipes together, reject failed commands and preserve UTF-8 and selected line breaks. |
+| P1 | QA-REG-246 | The tab drag handler still targeted the ruler after the tab bar moved. Hit-test row one. |
+| P1 | QA-REG-247 | Find in Files printed a Git banner into the editor and missed linked worktrees. Share a quiet probe across search tools and recognize .git files. |
+| P2 | QA-REG-248 | The build encoded module text twice. Decode UTF-8 when reading source files. |
+| P2 | QA-REG-249 | Temporary paths hid the cause of failed saves at 80 columns. Report the target name and system error. |
+| P1 | tests/test_harness.t | Empty selections, invalid worker counts, silent scripts and signals could yield green runs. The runner now rejects these and reports the reason. |
+
 ### ~~P1: Terminal QA failures on Linux~~ FIXED
 
 - QA-REG-235. The grep character class matched U+0080 through U+00EF, including the tab close sign (×). On systems without grep -P the check silently passed. QA-CLI-007 now checks decoded screen text for the Unicode private-use category with Perl in an isolated project.
@@ -2327,16 +2343,19 @@ Found via direct user feedback while actively using the editor: "the shared ^ an
 
 **Interactive verification:** confirmed live via `hangon` at 145 cols — `Save ⌃S`, `Open File ⌃O/⌃P`, `Find ⌃F`, `File Tree ⌃B`, `Theme:dark ⌃T` render left-to-right with no standalone header before them, `Word Wrap ⌥Z` renders right of the fill gap, `Commands ⌃␣` stays rightmost; toggling theme (dark → light → dark) confirmed the layout holds steady (no shift, consistent with the fix above).
 
-### Still open (not attempted, or attempted and stalled)
+### Still open
+
+- **P3 — Find bar can still overflow on an extremely narrow terminal (≤70 cols) combined with a 15+ match count.** Edge case beyond the original P0 repro's scope.
+- **P2 — `Renderer.pm` (5,845+ lines) has quietly become a second, undocumented god object**, larger than `Editor.pm` itself, with no submodule-extraction precedent. Tracked but not scheduled for extraction — the Editor god-object work (Palette done, multi-cursor/selection-state next) was this session's architectural priority.
+- **Editor god-object extraction, step 2: multi-cursor/selection-state.** Not attempted — per the scoping investigation, this is materially harder than Palette was (~28 inline dispatch branch points across 8-10 core editing methods vs. Palette's 2 integration seams) and needs its own careful re-scoping pass before implementation, following the same "map every touch point first" discipline that made the Palette extraction succeed cleanly.
+
+### Resolved follow-ups
 
 - ~~**P1 — Ghost-text completion renders at the end of line content, not at the cursor.**~~ FIXED 2026-08-31 on a fresh attempt (the agent noted above stalled with no commit; this is unrelated follow-up work, not a resumption) — see the full FIXED entry earlier in this file for root cause, fix, and verification.
 - ~~**P1 — FileTree's flat-filter search (`start_filter`/`filter_active`) has zero UI trigger, completely unreachable from the running editor.**~~ **FIXED** in a fresh follow-up session (2026-08-31) — see "File-tree fuzzy-filter trigger fix" above for the full writeup. `/` now triggers filter mode while the tree is focused; also found and fixed that `Renderer.pm` never actually drew the search bar's content (only had cursor-placement math for it), and found (not fixed, logged as its own P2) that `⌃B` hides rather than refocuses the tree when it's visible-but-unfocused.
 - ~~**P2 — No on-screen indicator for Replace-One vs. Replace-All mode**, and no palette command to switch between them.~~ **FIXED** 2026-08-31 — see the full FIXED entry earlier in this file for root cause, fix, and verification. Also found (not fixed, logged as its own P3) that opening the command palette while find mode is active and dismissing it via Escape drops out of find mode instead of restoring it.
 - ~~**P3 — `FileTree::_dir_vcs_status_from_hash()` is O(unloaded-dirs × changed-files)**, mitigated by an existing 5s debounce; explicitly deprioritized as a "bonus, only if time permits" item and not reached.~~ **FIXED** — see the full FIXED entry earlier in this file for root cause, fix, real before/after timing, and verification.
 - ~~**P3 — Test coverage gaps**: `AIComplete.pm`'s command-layer wiring (`cmd_ai_setup`/`cmd_toggle_ai`)~~ **FIXED** 2026-09-01 (branch `add-aicomplete-test-coverage`) — see the full FIXED entries above ("`AIComplete.pm` — the one network-calling module — has zero test coverage" and "AI-completion command-layer wiring is untested") for what's covered (18 of 23 `AIComplete.pm` subs, plus `cmd_ai_setup`/`cmd_toggle_ai`) and what's still open (the fork/pipe-bound `check_trigger`/`_fire_request`/`poll()` orchestration, out of scope without a transport-injection refactor). `HelpDocs.pm` (54 lines, 3 subs) still has zero test coverage — not attempted, out of scope for this pass.
-- **P3 — Find bar can still overflow on an extremely narrow terminal (≤70 cols) combined with a 15+ match count.** Edge case beyond the original P0 repro's scope.
-- **P2 — `Renderer.pm` (5,845+ lines) has quietly become a second, undocumented god object**, larger than `Editor.pm` itself, with no submodule-extraction precedent. Tracked but not scheduled for extraction — the Editor god-object work (Palette done, multi-cursor/selection-state next) was this session's architectural priority.
-- **Editor god-object extraction, step 2: multi-cursor/selection-state.** Not attempted — per the scoping investigation, this is materially harder than Palette was (~28 inline dispatch branch points across 8-10 core editing methods vs. Palette's 2 integration seams) and needs its own careful re-scoping pass before implementation, following the same "map every touch point first" discipline that made the Palette extraction succeed cleanly.
 - ~~**P2 — `⌃B` hides the tree instead of refocusing it when the tree is visible-but-unfocused, contradicting `docs/UI_GUIDELINES.md`.**~~ **FIXED** 2026-08-31 — see the full FIXED entry earlier in this file for root cause, fix, and verification (`QA-REG-220`). Also found (not fixed, logged as its own finding in that entry) that `reg_183_tree_back_hint.sh`'s "Tree panel remains open after ⌃B" assertion is tautological and that QA-TREE-002/QA-TREE-020 carried stale text about that unrelated, unchanged (and confirmed-correct) hide-on-focused behavior — resolved the documentation ambiguity, left the test code itself for a future pass.
 - ~~**P2 — Shift+Tab in the find/replace bar drops the last character of BOTH the Find and Replace field values.**~~ **FIXED** (2026-08-31, fresh follow-up session, branch `fix-shifttab-field-truncation`) — see the full FIXED entry below for root cause, fix, and verification. Not an `InputParser.pm`/CSI-`Z` bug and not specific to Shift+Tab after all: the actual defect was a stale-scroll-offset bug in the shared `InputWidget::viewport()` used by every status-bar text field.
 - ~~**P2 — Tab-bar buttons (close/tabs/quit hints) use a visually different style than the bottom status bar's pills**~~ **FIXED** 2026-09-01 (branch `unify-tabbar-pill-styling`, ASKS.md item 3) — see the full FIXED entry near the end of this file for investigation, fix, width-floor trade-off, and verification.

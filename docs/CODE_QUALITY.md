@@ -182,6 +182,34 @@ subtest 'All rendered rows have consistent width' => sub {
 
 Items identified during code review. Add new findings here. Move to `bugs.md` when actionable as a bug.
 
+### December 2026 review
+
+This review revisits [ask 1](../ASKS.md) after the save, selection, transform and CI fixes. It covers the changed paths in 91 Perl modules (about 41,000 lines across the project). Grades describe the evidence in this review. Security and the rest of the September scorecard have not been regraded.
+
+| Area | Grade | Evidence and remaining work |
+|---|---|---|
+| DRY | B− | `Editor.pm` now uses one history policy and one preview confirmation path. `Editor/Commands.pm` shares the overwrite prompt for first save and Save As. `FileSearchEngine.pm` uses a single quiet executable probe. Keep individual grammars readable in isolation. The two pill behaviors below remain intentional. |
+| Documentation | B | The QA recipe uses a unique session, state directory and isolated clipboard. The tab, quit, preview and transform cases describe observable outcomes. More old catalog entries need comparison with their scripts. |
+| Architecture | B− | `Document.pm` owns the save point and refuses partial writes regardless of the caller. `Editor.pm` still mixes mouse routing, preview state and tab management. `Renderer.pm` remains over 6,000 lines. |
+| Error handling | B | Failed saves preserve the destination. A failed or signaled shell command cannot replace a selection with partial output. A command that intentionally never finishes still blocks the editor. |
+| Test coverage | B− | QA-REG-240 through QA-REG-249 check disk contents, cursor bounds, clipboard rows and terminal behavior. Some older scripts still assert only that the editor is alive or a command exists. |
+
+#### Running unattended
+
+| Area | Grade | Evidence |
+|---|---|---|
+| Tracking and priorities | B− | `ASKS.md` separates requested work from findings. The open list in `bugs.md` now precedes resolved follow-ups, but the historical log is lengthy. |
+| Verifiability | B | Run `make check && make test && make build && make qa`. The CI workflow pins Hangon and also runs for pull requests into main. |
+| Guard integrity | B− | `tests/test_harness.t` exercises empty runs, skipped cases, failures and process signals in both runner modes. The runner cannot tell whether a passing assertion is meaningful. |
+| Isolation | B | Terminal QA uses disposable projects. Clipboard unit tests use a private process and file. A manual run still needs the flags in the [testing workflow](../CLAUDE.md#example-workflow). |
+| Knowledge capture | B | The [regression catalog](../qa/40_regression_bugs.txt) connects the affected behavior to a runnable script and the [bug log](../bugs.md). |
+
+#### What would break first in an unattended run
+
+A UI test can pass after a command stops working. For example, `qa/scripts/tier1/tab_018_reorder.sh` checks that a command was found or a key was sent and the editor survived. Compare the tab order before and after moving a tab, as `tab_008_drag.sh` does for the mouse. Then check the adjacent click and keyboard cases against their catalog IDs.
+
+The next structural task is to separate mouse hit testing from state changes. Keep tests for the row-one tab bar, the row-two ruler, the file tree spanning both rows and drags above the text. These boundaries exposed two independent routing bugs in this review.
+
 ### Patterns to Avoid
 
 - Adding CPAN dependencies — zero external dependencies is a core design constraint
