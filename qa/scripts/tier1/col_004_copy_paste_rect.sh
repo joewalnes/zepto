@@ -26,18 +26,17 @@ qa_keys "ctrl-c"
 # Exit column mode
 qa_keys "escape"
 
-# Move to line 4, col 1
+# Two rows fit, the third would fall past EOF.
 qa_keys "ctrl-g"
-qa_send "4:1" 0.2
+qa_send "3:1" 0.2
 qa_keys "enter"
 
 # Paste
 qa_keys "ctrl-v"
 
-# Line 4 should have the pasted column data
-qa_assert_expect "abcd|klmn|uvwx" "column paste visible"
-
-qa_keys "ctrl-q"
-sleep 0.2
-qa_send "n"
+qa_assert_expect "abcduvwxyz1234" "first row inserted on line three"
+qa_assert_expect "klmn0000000000" "second row inserted on the last line"
+qa_keys ctrl-z
+qa_assert_not_screen "abcduvwxyz1234|klmn0000000000" "one undo removes both rows"
+qa_keys ctrl-q
 qa_summary

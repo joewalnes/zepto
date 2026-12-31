@@ -755,6 +755,17 @@ sub editor_with_paste_isolated {
     return $editor;
 }
 
+subtest 'Column paste keeps rows that fit before EOF' => sub {
+    my $editor = editor_with_paste_isolated("a\nb\nc\n");
+    $editor->{clipboard} = "XX\nYY\nZZ";
+    $editor->{clipboard_columnar} = 1;
+    $editor->active_view()->set_cursor(1, 1);
+    $editor->cmd_paste();
+    is($editor->active_doc()->text(), "a\nbXX\ncYY", 'inserts only the two rows that fit');
+    $editor->cmd_undo();
+    is($editor->active_doc()->text(), "a\nb\nc", 'one undo removes the rectangle');
+};
+
 subtest 'Cursor stays in bounds across undo/redo' => sub {
     # --- Minimal repro: paste a multi-line block, then a single undo -------
     {

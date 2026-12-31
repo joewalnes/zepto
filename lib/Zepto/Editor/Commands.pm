@@ -567,9 +567,11 @@ sub _column_paste {
         $num_target_lines = scalar @paste_lines;
     }
 
+    # Clamp before iterating backwards so overflow cannot discard fitting rows.
+    my $available = $doc->line_count() - $start_line;
+    $num_target_lines = $available if $num_target_lines > $available;
     for my $i (reverse 0 .. $num_target_lines - 1) {
         my $target_line = $start_line + $i;
-        last if $target_line >= $doc->line_count();
 
         # Use corresponding paste line, or replicate single line
         my $paste_text = @paste_lines == 1 ? $paste_lines[0]

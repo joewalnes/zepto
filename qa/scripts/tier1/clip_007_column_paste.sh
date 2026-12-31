@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# QA-CLIP-007: Column copy/paste preserves rectangle
+# QA-CLIP-007 / QA-REG-243: Column copy/paste preserves rectangle
 source "$(dirname "$0")/../../lib/qa-helpers.sh"
 qa_header "QA-CLIP-007: Column clipboard preserves rectangle"
 
@@ -26,15 +26,14 @@ qa_keys "escape"
 
 # Move to line 4
 qa_keys "ctrl-g"
-qa_send "4" 0.2
+qa_send "4:1" 0.2
 qa_keys "enter"
 
 # Paste
 qa_keys "ctrl-v"
 
-qa_assert_expect "aaaa|bbbb|cccc" "column paste inserted rectangle"
-
-qa_keys "ctrl-q"
-sleep 0.2
-qa_send "n"
+qa_assert_expect "aaaadddd4444" "first clipboard row was inserted on the last line"
+qa_keys ctrl-z
+qa_assert_not_screen "aaaadddd4444" "undo removes the pasted row"
+qa_keys ctrl-q
 qa_summary

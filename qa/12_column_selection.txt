@@ -74,8 +74,8 @@ STEPS
   4. ⌃V.
 
 VERIFY
-  - 3 lines inserted at cursor position.
-  - Each line contains its corresponding column chunk (abcd, efgh, ijkl).
+  - Each existing target line gets its corresponding chunk (abcd, efgh, ijkl).
+  - If only two rows fit, both are inserted. One undo removes both.
 
 --------------------------------------------------------------------------------
 

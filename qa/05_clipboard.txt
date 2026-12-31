@@ -132,7 +132,7 @@ STEPS
 VERIFY
   - A rectangular block is inserted at the cursor.
   - Each line of the clipboard contents appears on its own line.
-  - Behavior matches typical column-paste semantics.
+  - When pasting on the last line, only the first row fits. Undo restores it.
 
 --------------------------------------------------------------------------------
 
