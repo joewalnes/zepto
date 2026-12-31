@@ -75,6 +75,11 @@ if ($help) {
 
 $single = shift @ARGV if @ARGV;
 $serial = 1 if $single;
+if ($max_jobs < 1) {
+    print "--jobs must be at least 1\n";
+    exit 2;
+}
+$max_jobs = 1 if $serial;
 
 # ---------------------------------------------------------------------------
 # Discover scripts
@@ -116,7 +121,7 @@ if ($total == 0) {
     print "${YELLOW}No test scripts found for tier(s) $tiers";
     print " matching '$filter'" if $filter;
     print ".${RESET}\n";
-    exit 0;
+    exit($list_only ? 0 : 1);
 }
 
 # ---------------------------------------------------------------------------
@@ -276,11 +281,12 @@ my $total_err  = 0;
 my @failures;
 
 sub finish_script {
-    my ($name, $out_file, $rc, $duration) = @_;
+    my ($name, $out_file, $wait_status, $duration) = @_;
 
     my $output = '';
     if (open my $fh, '<', $out_file) {
-        local $/; $output = <$fh>; close $fh;
+        local $/; $output = <$fh> // ''; close $fh;
+        utf8::decode($output);
     }
 
     my ($pass, $fail, $skip) = parse_output($output);
@@ -289,11 +295,21 @@ sub finish_script {
     $total_skip += $skip;
 
     my $status;
-    if ($rc != 0 && $fail == 0) {
+    my $signal = $wait_status & 127;
+    my $rc = $wait_status >> 8;
+    my $error;
+    if ($signal) {
+        $error = "Script terminated by signal $signal";
+    } elsif ($rc) {
+        $error = "Script exited with code $rc";
+    } elsif (!$pass && !$fail && !$skip) {
+        $error = "Script reported no assertions";
+    }
+    if (defined $error && !$fail) {
         $total_err++;
         $status = 'error';
         push @failures, { name => $name, duration => $duration, output => $output,
-                          error => "Script exited with code $rc" };
+                          error => $error };
     } elsif ($fail > 0) {
         $status = 'fail';
         push @failures, { name => $name, duration => $duration, output => $output };
@@ -306,23 +322,8 @@ sub finish_script {
     print_result($name, $status, $duration);
 }
 
-if ($serial) {
-    for my $i (0 .. $#scripts) {
-        my $script = $scripts[$i];
-        my $name   = basename($script, '.sh');
-        my $out    = "$tmpdir/${i}_${name}.out";
-
-        $running{0} = $name;
-        show_status();
-
-        my $t0 = time();
-        system("bash \Q$script\E >\Q$out\E 2>&1");
-        my $rc = $? >> 8;
-
-        delete $running{0};
-        finish_script($name, $out, $rc, time() - $t0);
-    }
-} else {
+# One child-launch path preserves wait status and quoting in both modes.
+{
     my %children;
     my $next_idx = 0;
 
@@ -353,7 +354,7 @@ if ($serial) {
             # Stagger launches to reduce hangon state.json contention
             # Scale stagger with total count to avoid tmux exhaustion
             my $stagger = $total > 400 ? 0.25 : $total > 200 ? 0.2 : 0.15;
-            sleep $stagger if $next_idx <= $#scripts;
+            sleep $stagger if !$serial && $next_idx <= $#scripts;
         }
     };
 
@@ -362,14 +363,15 @@ if ($serial) {
 
     while (keys %children) {
         my $pid = waitpid(-1, 0);
-        next if $pid <= 0;
+        next if $pid == -1 && $!{EINTR};
+        die "waitpid: $!\n" if $pid == -1;
 
-        my $rc   = $? >> 8;
+        my $wait_status = $?;
         my $info = delete $children{$pid};
         next unless $info;
 
         delete $running{$pid};
-        finish_script($info->{name}, $info->{out}, $rc, time() - $info->{start});
+        finish_script($info->{name}, $info->{out}, $wait_status, time() - $info->{start});
         $launch_next->();
     }
 }
